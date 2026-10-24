@@ -1,6 +1,12 @@
 "use server";
 
 import type { AssetAnalysis } from "@prisma/client";
+import {
+  describeLlamaRequestError,
+  LlamaResponseFormatError,
+  readChatCompletionStream,
+  type StreamedChatCompletion,
+} from "@/lib/llama-server";
 import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import {
@@ -34,6 +40,10 @@ export type AnalysisResult = Omit<
   prompt?: string | null;
   analysisDate: Date;
 };
+
+// llama-server への問い合わせ全体の上限．モデルの読み込みと思考過程を含めた生成に十分な長さにする
+const ANALYSIS_REQUEST_TIMEOUT_MINUTES = 20;
+const MS_PER_MINUTE = 60_000;
 
 /**
  * LLM による資産分析を実行するサーバーアクションである．
@@ -359,24 +369,59 @@ ${recentTransactions || "・なし"}
       "[Analysis] Sending request to llama-server.",
     );
 
-    const response = await fetch(llamaUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.LLAMA_MODEL_NAME ?? "llama",
-        messages: [
-          {
-            role: "system",
-            content:
-              "あなたは個人資産管理の専門家です。日本語で回答してください。詳細で実用的な分析を提供してください。",
-          },
-          { role: "user", content: prompt },
-        ],
-        temperature: 0.7,
-        max_tokens: 16384,
-        stream: false,
-      }),
-    });
+    // 非ストリーミングでは生成が終わるまで応答ヘッダーが返らず，undici の headersTimeout（300 秒）で
+    // fetch が失敗するため，ストリーミングで受け取る．全体の上限は AbortSignal で別に設ける
+    let response: Response;
+    let streamed: StreamedChatCompletion | null = null;
+    try {
+      response = await fetch(llamaUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: process.env.LLAMA_MODEL_NAME ?? "llama",
+          messages: [
+            {
+              role: "system",
+              content:
+                "あなたは個人資産管理の専門家です。日本語で回答してください。詳細で実用的な分析を提供してください。",
+            },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0.7,
+          max_tokens: 16384,
+          stream: true,
+        }),
+        signal: AbortSignal.timeout(
+          ANALYSIS_REQUEST_TIMEOUT_MINUTES * MS_PER_MINUTE,
+        ),
+      });
+      if (response.ok) {
+        if (!response.body) {
+          throw new LlamaResponseFormatError("Response has no body.");
+        }
+        streamed = await readChatCompletionStream(response.body);
+      }
+    } catch (error) {
+      const userMessage = describeLlamaRequestError(
+        error,
+        ANALYSIS_REQUEST_TIMEOUT_MINUTES,
+      );
+      logger.error(
+        { err: error },
+        "[Analysis] Request to llama-server failed.",
+      );
+      await prisma.assetAnalysis.create({
+        data: {
+          content: "",
+          prompt,
+          status: "FAILED",
+          error: userMessage,
+          providers: null,
+          analysisDate: getAnalysisDate(),
+        },
+      });
+      return { success: false, error: userMessage };
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -399,66 +444,19 @@ ${recentTransactions || "・なし"}
       return { success: false, error };
     }
 
-    const rawText = await response.text();
+    // 思考過程しか返さないモデルがあるため，本文が空のときだけ reasoning_content を使う
+    const analysisContent =
+      streamed?.content || streamed?.reasoningContent || "";
     logger.info(
-      { rawTextLength: rawText.length },
+      {
+        contentLength: streamed?.content.length ?? 0,
+        reasoningContentLength: streamed?.reasoningContent.length ?? 0,
+      },
       "[Analysis] Received response from llama-server.",
     );
 
-    let responseBody: Record<string, unknown>;
-    try {
-      responseBody = JSON.parse(rawText);
-    } catch {
-      const error =
-        "分析サーバーの応答を読み取れませんでした．詳細はサーバーログを確認してください．";
-      logger.error(
-        { rawText: rawText.slice(0, 500) },
-        "[Analysis] Invalid JSON response from llama-server.",
-      );
-      await prisma.assetAnalysis.create({
-        data: {
-          content: "",
-          prompt,
-          status: "FAILED",
-          error,
-          providers: null,
-          analysisDate: getAnalysisDate(),
-        },
-      });
-      return { success: false, error };
-    }
-
-    // llama.cpp のレスポンスフォーマットは複数種類あるため、全て試す
-    const choices = (responseBody as Record<string, unknown>).choices as
-      | Array<Record<string, unknown>>
-      | undefined;
-
-    let analysisContent = "";
-    if (choices?.[0]) {
-      const msg = choices[0].message as Record<string, unknown> | undefined;
-      // OpenAI 互換: message.content
-      analysisContent = (msg?.content as string) ?? "";
-      // reasoning_content フィールドにコンテンツがある場合（一部モデル）
-      if (!analysisContent) {
-        analysisContent = (msg?.reasoning_content as string) ?? "";
-      }
-      // デルタ形式: delta.content (streaming レスポンスの場合)
-      if (!analysisContent) {
-        analysisContent =
-          ((choices[0].delta as Record<string, unknown>)?.content as string) ??
-          "";
-      }
-      // completion 形式: text フィールド
-      if (!analysisContent) {
-        analysisContent = (choices[0].text as string) ?? "";
-      }
-    }
-
     if (!analysisContent) {
-      logger.warn(
-        { responseBody: JSON.stringify(responseBody).slice(0, 500) },
-        "[Analysis] Empty content in response.",
-      );
+      logger.warn("[Analysis] Empty content in response.");
       const error =
         "分析サーバーから本文が返されませんでした．詳細はサーバーログを確認してください．";
       await prisma.assetAnalysis.create({
