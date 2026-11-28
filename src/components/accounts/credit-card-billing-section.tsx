@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { ChartLegendContent } from "@/components/charts/chart-legend-content";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BILLING_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
 import { formatCurrency, formatJSTDate } from "@/lib/utils";
 
@@ -31,14 +32,6 @@ type BillingRecord = {
 
 // 積み上げ棒のカラーパレット（2 色交互だと 3 枚以上のカードで色が重複するため）．
 // 赤〜黄の同系色だと隣り合うカードの境目が見分けられなかったので，色相を離す (ACC-16)
-const BILLING_BAR_COLORS = [
-  "#ef4444",
-  "#3b82f6",
-  "#f59e0b",
-  "#8b5cf6",
-  "#10b981",
-  "#ec4899",
-];
 
 /**
  * クレジットカード請求履歴セクションコンポーネントである．
@@ -93,9 +86,7 @@ export function CreditCardBillingSection({
     <Card>
       <CardHeader className="pb-2">
         {/* getCreditCardBillings は請求日が今日以降のものしか返さないので「履歴」ではなく「予定」と示す (ACC-15) */}
-        <CardTitle className="text-base font-medium text-zinc-200">
-          クレジットカード請求予定
-        </CardTitle>
+        <CardTitle>クレジットカード請求予定</CardTitle>
       </CardHeader>
       <CardContent className="h-[360px] w-full p-0 pb-4 pr-4">
         <ResponsiveContainer width="100%" height="100%">
@@ -107,11 +98,11 @@ export function CreditCardBillingSection({
             <CartesianGrid
               strokeDasharray="3 3"
               vertical={false}
-              stroke="#27272a"
+              stroke="var(--color-chart-grid)"
             />
             <XAxis
               dataKey="month"
-              stroke="#a1a1aa"
+              stroke="var(--color-chart-axis)"
               tickLine={false}
               axisLine={false}
               tickFormatter={value => {
@@ -121,7 +112,7 @@ export function CreditCardBillingSection({
               minTickGap={30}
             />
             <YAxis
-              stroke="#a1a1aa"
+              stroke="var(--color-chart-axis)"
               tickLine={false}
               axisLine={false}
               tickFormatter={value => formatYAxisCurrency(Number(value))}
@@ -136,10 +127,10 @@ export function CreditCardBillingSection({
                 return `${y}/${m} お支払い分`;
               }}
               contentStyle={{
-                backgroundColor: "#27272a",
-                border: "1px solid #3f3f46",
+                backgroundColor: "var(--color-popover)",
+                border: "1px solid var(--color-border)",
                 borderRadius: "8px",
-                color: "#e4e4e7",
+                color: "var(--color-foreground)",
                 fontSize: "var(--font-size-chart)",
               }}
             />
@@ -148,16 +139,17 @@ export function CreditCardBillingSection({
               formatter={value => value}
               wrapperStyle={{
                 fontSize: "var(--font-size-chart)",
-                color: "#a1a1aa",
+                color: "var(--color-muted-foreground)",
                 paddingTop: "12px",
               }}
             />
             {cardNames.map((card, index) => (
               <Bar
+                isAnimationActive={false}
                 key={card}
                 dataKey={card}
                 stackId="amount"
-                fill={BILLING_BAR_COLORS[index % BILLING_BAR_COLORS.length]}
+                fill={BILLING_COLORS[index % BILLING_COLORS.length]}
                 strokeWidth={2}
                 radius={[
                   index === cardNames.length - 1 ? 4 : 0,

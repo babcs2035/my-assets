@@ -2,7 +2,7 @@
 
 import type { AssetType, SubAccount } from "@prisma/client";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   reorderSubAccounts,
@@ -21,13 +21,12 @@ import { Switch } from "@/components/ui/switch";
 import { assetTypeColor, formatCurrency } from "@/lib/utils";
 
 /**
- * 子口座のリレーションを含む型定義である．
+ * 子口座の管理画面で使用する項目である．
  */
-type SubAccountWithRelations = SubAccount & {
-  holdings: unknown[];
-  cryptos: unknown[];
-  pointDetail: unknown | null;
-};
+type ManagedSubAccount = Pick<
+  SubAccount,
+  "id" | "currentName" | "balance" | "assetType" | "isHidden"
+>;
 
 /**
  * 金融機関配下の子口座を管理するためのコンポーネントである．
@@ -37,12 +36,12 @@ export function AccountSubAccountManager({
   subAccounts,
   onSubAccountsChanged,
 }: {
-  subAccounts: SubAccountWithRelations[];
-  mainAccountId: string;
+  subAccounts: ManagedSubAccount[];
   /** 変更後に詳細ページのグラフと合計へ反映するため，口座データを取り直すコールバック */
   onSubAccountsChanged: () => Promise<void>;
 }) {
   const [isPending, startTransition] = useTransition();
+  const saving = useRef(false);
   const [items, setItems] = useState(subAccounts);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
@@ -52,29 +51,51 @@ export function AccountSubAccountManager({
     setItems(subAccounts);
   }, [subAccounts]);
 
-  /**
-   * 子口座の資産区分を変更した際に実行されるハンドラである．
-   * @param subAccountId - 資産区分を変更する子口座のID．
-   * @param newType - 新しい資産区分．
-   */
-  const handleAssetTypeChange = async (
+  /** 保存と口座詳細の再取得を直列化し，保存に失敗したら変更前の表示に戻す． */
+  function saveChange({
+    save,
+    nextItems,
+    previousItems = items,
+    success,
+    failure,
+  }: {
+    save: () => Promise<unknown>;
+    nextItems: ManagedSubAccount[];
+    previousItems?: ManagedSubAccount[];
+    success: string;
+    failure: string;
+  }): void {
+    if (saving.current) return;
+    saving.current = true;
+    setItems(nextItems);
+    startTransition(async () => {
+      try {
+        await save();
+        toast.success(success);
+        await onSubAccountsChanged();
+      } catch (error) {
+        console.error("Failed to save a subaccount change.", error);
+        setItems(previousItems);
+        toast.error(failure);
+      } finally {
+        saving.current = false;
+      }
+    });
+  }
+
+  /** 資産区分を保存し，グラフと子口座一覧へ反映する． */
+  const handleAssetTypeChange = (
     subAccountId: string,
     newType: AssetType,
-  ) => {
-    try {
-      await updateSubAccountAssetType(subAccountId, newType);
-      // Select は制御コンポーネントなので，楽観的にローカル状態も更新する
-      setItems(prev =>
-        prev.map(item =>
-          item.id === subAccountId ? { ...item, assetType: newType } : item,
-        ),
-      );
-      toast.success("資産区分を更新しました．");
-      await onSubAccountsChanged();
-    } catch {
-      toast.error("資産区分の更新に失敗しました．");
-      setItems(subAccounts);
-    }
+  ): void => {
+    saveChange({
+      save: () => updateSubAccountAssetType(subAccountId, newType),
+      nextItems: items.map(item =>
+        item.id === subAccountId ? { ...item, assetType: newType } : item,
+      ),
+      success: "資産区分を更新しました．",
+      failure: "資産区分の更新に失敗しました．",
+    });
   };
 
   const handleDragStart = (index: number) => {
@@ -83,7 +104,8 @@ export function AccountSubAccountManager({
 
   const handleDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
-    if (draggedIndex === null || draggedIndex === index) return;
+    if (saving.current || draggedIndex === null || draggedIndex === index)
+      return;
 
     const newItems = [...items];
     const [draggedItem] = newItems.splice(draggedIndex, 1);
@@ -92,18 +114,14 @@ export function AccountSubAccountManager({
     setDraggedIndex(index);
   };
 
-  const saveSubAccountOrder = (orderedItems: SubAccountWithRelations[]) => {
-    setItems(orderedItems);
-    const orderedIds = orderedItems.map(item => item.id);
-    startTransition(async () => {
-      try {
-        await reorderSubAccounts(orderedIds);
-        toast.success("並び順を更新しました．");
-        await onSubAccountsChanged();
-      } catch {
-        toast.error("並び順の更新に失敗しました．");
-        setItems(subAccounts);
-      }
+  /** ドラッグまたは上下ボタンで決めた並び順を保存する． */
+  const saveSubAccountOrder = (orderedItems: ManagedSubAccount[]): void => {
+    saveChange({
+      save: () => reorderSubAccounts(orderedItems.map(item => item.id)),
+      nextItems: orderedItems,
+      previousItems: subAccounts,
+      success: "並び順を更新しました．",
+      failure: "並び順の更新に失敗しました．",
     });
   };
 
@@ -122,67 +140,63 @@ export function AccountSubAccountManager({
     saveSubAccountOrder(newItems);
   };
 
-  const handleHiddenChange = async (
+  /** 表示対象の変更を保存し，グラフの選択肢と合計を更新する． */
+  const handleHiddenChange = (
     subAccountId: string,
     isHidden: boolean,
-  ) => {
-    try {
-      await updateSubAccountHidden(subAccountId, isHidden);
-      setItems(prev =>
-        prev.map(item =>
-          item.id === subAccountId ? { ...item, isHidden } : item,
-        ),
-      );
-      toast.success(
-        isHidden ? "子口座を非表示にしました．" : "子口座を表示にしました．",
-      );
-      await onSubAccountsChanged();
-    } catch {
-      toast.error("表示設定の更新に失敗しました．");
-    }
+  ): void => {
+    saveChange({
+      save: () => updateSubAccountHidden(subAccountId, isHidden),
+      nextItems: items.map(item =>
+        item.id === subAccountId ? { ...item, isHidden } : item,
+      ),
+      success: isHidden
+        ? "子口座を非表示にしました．"
+        : "子口座を表示にしました．",
+      failure: "表示設定の更新に失敗しました．",
+    });
   };
 
   if (items.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-zinc-800 px-4 py-6 text-center text-sm text-zinc-400">
+      <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
         子口座が登録されていません
       </p>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-busy={isPending}>
       {/* 子口座リスト */}
       {items.map((sa, index) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop requires these handlers
         <div
           key={sa.id}
-          draggable
+          draggable={!isPending}
           onDragStart={() => handleDragStart(index)}
           onDragOver={e => handleDragOver(e, index)}
           onDragEnd={handleDragEnd}
-          className={`flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 px-4 py-3 cursor-grab active:cursor-grabbing transition-opacity ${
+          className={`flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3 cursor-grab active:cursor-grabbing transition-opacity ${
             isPending ? "opacity-50" : ""
           } ${draggedIndex === index ? "opacity-50 scale-[0.98]" : ""}`}
           style={{
-            background: `linear-gradient(to right, ${assetTypeColor(sa.assetType)}15 0%, transparent 100%)`,
             borderLeft: `3px solid ${assetTypeColor(sa.assetType)}`,
           }}
         >
           {/* ドラッグハンドル（HTML5 DnD はタッチ非対応のためモバイルでは非表示） */}
-          <GripVertical className="hidden h-4 w-4 text-zinc-400 shrink-0 md:block" />
+          <GripVertical className="hidden h-4 w-4 text-muted-foreground shrink-0 md:block" />
 
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-zinc-200 truncate">
+            <p className="text-sm font-medium text-foreground wrap-anywhere">
               {sa.currentName}
             </p>
-            <p className="text-xs text-zinc-400 font-mono">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {formatCurrency(sa.balance)}
             </p>
           </div>
 
           {/* モバイルではコントロールを 2 行目に折り返す（口座名の表示幅確保） */}
-          <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:w-auto sm:justify-end">
             <div className="flex items-center">
               <Button
                 variant="ghost"
@@ -204,9 +218,10 @@ export function AccountSubAccountManager({
               </Button>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-zinc-400">非表示</span>
+              <span className="text-xs text-muted-foreground">非表示</span>
               <Switch
                 checked={sa.isHidden}
+                disabled={isPending}
                 aria-label={`${sa.currentName} を非表示にする`}
                 onCheckedChange={checked => handleHiddenChange(sa.id, checked)}
               />
@@ -215,12 +230,14 @@ export function AccountSubAccountManager({
             {/* 区分変更用のセレクトボックス */}
             <Select
               value={sa.assetType}
+              disabled={isPending}
               onValueChange={(val: string) =>
                 handleAssetTypeChange(sa.id, val as AssetType)
               }
             >
               <SelectTrigger
-                className="h-8 w-[120px] text-xs shrink-0 sm:w-[140px]"
+                className="ml-auto w-40 shrink-0 gap-1 px-2"
+                size="sm"
                 aria-label={`${sa.currentName}の資産区分`}
               >
                 <SelectValue />

@@ -2,7 +2,7 @@
 
 import type { AssetType } from "@prisma/client";
 import { ListPlus, Wallet } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -12,7 +12,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  type AccountBalanceSeries,
+  getAccountBalanceData,
+} from "@/actions/account-charts";
 import { UnifiedTimeRangeTabs } from "@/components/charts/unified-time-range-tabs";
+import { useServerChartData } from "@/components/charts/use-server-chart-data";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -27,75 +33,72 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CHART_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency, getNiceChartDomain } from "@/lib/chart-format";
-import {
-  filterByUnifiedTimeRange,
-  type UnifiedTimeRange,
-} from "@/lib/chart-time-range";
+import type { UnifiedTimeRange } from "@/lib/chart-time-range";
 import { assetTypeColor, formatCurrency } from "@/lib/utils";
 
-export type ChartDataSerie = {
-  id: string; // "total" | subAccountId
-  name: string;
-  currentBalance: number;
-  data: Array<{
-    date: string;
-    balance: number;
-    assetTotal?: number;
-    liabilityTotal?: number;
-  }>;
-  assetType?: AssetType;
-  hasLiabilitySeries?: boolean;
-};
-
+/** 選択した子口座または合計の残高を表示する． */
 export function AccountBalanceChart({
+  accountId,
   series,
+  initialData,
   defaultAssetType = "CASH",
 }: {
-  series: ChartDataSerie[];
+  accountId: string;
+  series: AccountBalanceSeries[];
+  initialData: Awaited<ReturnType<typeof getAccountBalanceData>>;
   defaultAssetType?: AssetType;
-}) {
+}): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string>("total");
   const [timeRange, setTimeRange] = useState<UnifiedTimeRange>("1M");
 
   const selectedSeries = series.find(s => s.id === selectedId) || series[0];
+  const selectedSeriesId = selectedSeries?.id ?? "total";
+  // 非表示になった子口座を再表示しても，選択が勝手に戻らないようにする．
+  useEffect(() => {
+    if (selectedId !== selectedSeriesId) setSelectedId(selectedSeriesId);
+  }, [selectedId, selectedSeriesId]);
+  const load = useCallback(
+    () => getAccountBalanceData(accountId, selectedSeriesId, timeRange),
+    [accountId, selectedSeriesId, timeRange],
+  );
+  const { data, pending, failed, retry } = useServerChartData(
+    `${selectedSeriesId}:${timeRange}`,
+    "total:1M",
+    initialData,
+    load,
+  );
 
   // 選択中のシリーズの assetType を取得（なければデフォルト）
   const currentAssetType = selectedSeries?.assetType ?? defaultAssetType;
   const chartColor = assetTypeColor(currentAssetType);
 
-  if (!selectedSeries || selectedSeries.data.length === 0) {
+  if (
+    !selectedSeries ||
+    (selectedSeriesId === "total" && !initialData.latest)
+  ) {
     return (
       <Card className="h-full">
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-base font-medium text-zinc-200">
-                残高推移（日次）
-              </CardTitle>
+              <CardTitle>残高推移（日次）</CardTitle>
               <CardDescription className="text-sm">
                 推移データがまだありません
               </CardDescription>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="flex items-center justify-center h-[250px] text-zinc-400">
+        <CardContent className="flex items-center justify-center h-[250px] text-muted-foreground">
           —
         </CardContent>
       </Card>
     );
   }
 
-  const filteredData = filterByUnifiedTimeRange(
-    selectedSeries.data,
-    timeRange,
-    d => d.date,
-  );
-
-  // 期間内が空でも全期間に差し替えない（同期が止まったときに，選んだ期間と違う範囲が出て気付けないため）．
-  // 空のときは本体だけを空表示にし，期間タブのあるヘッダーは残す
-  const chartData = filteredData;
-  const latestDate = selectedSeries.data[selectedSeries.data.length - 1].date;
+  const chartData = data?.points ?? [];
+  const latestDate = data?.latest?.date;
   const isTotalSeries = selectedSeries.id === "total";
   const hasSplitTotal =
     isTotalSeries &&
@@ -139,54 +142,31 @@ export function AccountBalanceChart({
 
   // 選択された時間範囲における最新の残高（通常は全期間の最新と同じだが安全に取る）
   const currentBalance =
-    chartData[chartData.length - 1]?.balance || selectedSeries.currentBalance;
+    chartData.at(-1)?.balance ?? selectedSeries.currentBalance;
 
   return (
     <Card className="h-full">
       <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div>
-            <CardTitle className="text-base font-medium text-zinc-200 mb-1">
-              残高推移（日次）
-            </CardTitle>
-            <div className="text-3xl font-bold tracking-tight text-zinc-50 font-mono mt-2 mb-1">
+        <div className="grid gap-4 @lg/card-header:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 wrap-anywhere">
+            <CardTitle className="mb-1">残高推移（日次）</CardTitle>
+            <div className="type-metric text-foreground mt-2 mb-1">
               {formatCurrency(currentBalance)}
             </div>
             <CardDescription className="text-sm">
               {selectedSeries.name} の残高推移
             </CardDescription>
           </div>
-          <div className="flex w-full flex-col gap-3 lg:w-auto">
-            <Select value={selectedId} onValueChange={setSelectedId}>
-              <SelectTrigger
-                className="w-full lg:w-[320px]"
-                aria-label="表示する子口座"
-              >
-                {selectedSeries ? (
-                  <span className="flex items-center gap-2">
-                    {selectedSeries.id === "total" ? (
-                      <ListPlus className="h-3.5 w-3.5 text-zinc-400" />
-                    ) : (
-                      <Wallet
-                        className="h-3.5 w-3.5 shrink-0"
-                        style={{
-                          color: assetTypeColor(
-                            selectedSeries.assetType ?? "CASH",
-                          ),
-                        }}
-                      />
-                    )}
-                    {selectedSeries.name}
-                  </span>
-                ) : (
-                  <SelectValue placeholder="表示する口座を選択" />
-                )}
+          <div className="flex min-w-0 flex-col gap-3">
+            <Select value={selectedSeriesId} onValueChange={setSelectedId}>
+              <SelectTrigger className="w-full" aria-label="表示する子口座">
+                <SelectValue>{selectedSeries.name}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {series.map(s => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.id === "total" ? (
-                      <ListPlus className="h-3.5 w-3.5 text-zinc-400" />
+                      <ListPlus className="h-3.5 w-3.5 text-muted-foreground" />
                     ) : (
                       <Wallet
                         className="h-3.5 w-3.5 shrink-0"
@@ -198,17 +178,25 @@ export function AccountBalanceChart({
                 ))}
               </SelectContent>
             </Select>
-            <UnifiedTimeRangeTabs
-              value={timeRange}
-              onChange={setTimeRange}
-              className="w-full lg:w-[320px]"
-            />
+            <UnifiedTimeRangeTabs value={timeRange} onChange={setTimeRange} />
           </div>
         </div>
       </CardHeader>
-      {chartData.length === 0 ? (
-        <CardContent className="flex items-center justify-center h-[250px] text-sm text-zinc-400">
-          選択した期間のデータがありません（最新: {latestDate}）
+      {pending || failed ? (
+        <CardContent className="flex h-[250px] flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
+          <p role="status">
+            {pending ? "読み込み中" : "推移データの読み込みに失敗しました．"}
+          </p>
+          {failed && (
+            <Button type="button" variant="outline" size="sm" onClick={retry}>
+              再試行
+            </Button>
+          )}
+        </CardContent>
+      ) : chartData.length === 0 ? (
+        <CardContent className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
+          選択した期間のデータがありません
+          {latestDate && `（最新: ${latestDate}）`}
         </CardContent>
       ) : (
         <CardContent className="h-[250px] w-full p-0 pb-4 pr-4">
@@ -218,46 +206,14 @@ export function AccountBalanceChart({
               data={chartData}
               margin={{ top: 10, right: 10, left: 30, bottom: 0 }}
             >
-              <defs>
-                <linearGradient
-                  id={`colorBalance-${selectedId}`}
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
-                  <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
-                </linearGradient>
-                <linearGradient
-                  id="colorAssetTotal"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient
-                  id="colorLiabilityTotal"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                </linearGradient>
-              </defs>
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
-                stroke="#27272a"
+                stroke="var(--color-chart-grid)"
               />
               <XAxis
                 dataKey="date"
-                stroke="#a1a1aa"
+                stroke="var(--color-chart-axis)"
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={value => {
@@ -268,7 +224,7 @@ export function AccountBalanceChart({
                 minTickGap={20}
               />
               <YAxis
-                stroke="#a1a1aa"
+                stroke="var(--color-chart-axis)"
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={value => formatYAxisCurrency(Number(value))}
@@ -287,26 +243,32 @@ export function AccountBalanceChart({
                         liabilityTotal?: number;
                       };
                       return (
-                        <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-sm">
-                          <div className="mb-1.5 text-sm text-zinc-400">
+                        <div className="chart-tooltip">
+                          <div className="mb-1.5 text-sm text-muted-foreground">
                             {String(p.date).replaceAll("-", "/")}
                           </div>
                           <div className="space-y-1.5 text-sm">
                             <div className="flex items-center justify-between gap-4">
-                              <span className="text-zinc-300">資産</span>
-                              <span className="font-mono font-bold text-zinc-100">
+                              <span className="text-secondary-foreground">
+                                資産
+                              </span>
+                              <span className="tabular-nums font-bold text-foreground">
                                 {formatCurrency(p.assetTotal ?? 0)}
                               </span>
                             </div>
                             <div className="flex items-center justify-between gap-4">
-                              <span className="text-zinc-300">負債</span>
-                              <span className="font-mono font-bold text-zinc-100">
+                              <span className="text-secondary-foreground">
+                                負債
+                              </span>
+                              <span className="tabular-nums font-bold text-foreground">
                                 {formatCurrency(p.liabilityTotal ?? 0)}
                               </span>
                             </div>
-                            <div className="mt-1 border-t border-zinc-700 pt-1 flex items-center justify-between gap-4">
-                              <span className="text-zinc-300">合計</span>
-                              <span className="font-mono font-bold text-zinc-100">
+                            <div className="mt-1 border-t border-border pt-1 flex items-center justify-between gap-4">
+                              <span className="text-secondary-foreground">
+                                合計
+                              </span>
+                              <span className="tabular-nums font-bold text-foreground">
                                 {formatCurrency(p.balance)}
                               </span>
                             </div>
@@ -315,11 +277,11 @@ export function AccountBalanceChart({
                       );
                     }
                     return (
-                      <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-sm">
-                        <div className="mb-1.5 text-sm text-zinc-400">
+                      <div className="chart-tooltip">
+                        <div className="mb-1.5 text-sm text-muted-foreground">
                           {String(payload[0].payload.date).replaceAll("-", "/")}
                         </div>
-                        <div className="font-mono text-sm font-bold text-zinc-100">
+                        <div className="tabular-nums text-sm font-bold text-foreground">
                           {formatCurrency(payload[0].value as number)}
                         </div>
                       </div>
@@ -331,37 +293,34 @@ export function AccountBalanceChart({
               {hasSplitTotal ? (
                 <>
                   <Area
+                    isAnimationActive={false}
                     type="linear"
                     dataKey="assetTotal"
-                    stroke="#3b82f6"
+                    stroke={CHART_COLORS.balance}
                     strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#colorAssetTotal)"
-                    isAnimationActive={true}
-                    animationDuration={800}
+                    fillOpacity={0.16}
+                    fill={CHART_COLORS.balance}
                   />
                   <Area
+                    isAnimationActive={false}
                     type="linear"
                     dataKey="liabilityTotal"
-                    stroke="#ef4444"
+                    stroke={CHART_COLORS.negative}
                     strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#colorLiabilityTotal)"
-                    isAnimationActive={true}
-                    animationDuration={800}
+                    fillOpacity={0.16}
+                    fill={CHART_COLORS.negative}
                   />
                 </>
               ) : (
                 <Area
-                  key={selectedId}
+                  isAnimationActive={false}
+                  key={selectedSeriesId}
                   type="linear"
                   dataKey="balance"
                   stroke={chartColor}
                   strokeWidth={2}
-                  fillOpacity={1}
-                  fill={`url(#colorBalance-${selectedId})`}
-                  isAnimationActive={true}
-                  animationDuration={800}
+                  fillOpacity={0.16}
+                  fill={chartColor}
                 />
               )}
             </AreaChart>
