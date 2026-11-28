@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SubAccount } from "@prisma/client";
 import { chromium, type Page } from "playwright";
+import { saveBalanceSnapshots } from "@/lib/sync-writes";
 import { generateTransactionId } from "../lib/hash";
 import logger from "../lib/logger";
 import { getItemField, getItemOtp } from "../lib/onepassword";
@@ -1373,27 +1374,39 @@ async function saveSubAccountBalanceHistory(
       }
     }
 
-    for (const [dateKey, balance] of Array.from(
-      mergedHistoryByDate.entries(),
-    ).sort((a, b) => a[0].localeCompare(b[0]))) {
-      const historyDate = new Date(`${dateKey}T08:00:00+09:00`);
-      await prisma.balanceHistory.upsert({
-        where: {
-          subAccountId_date: {
-            subAccountId: subAccount.id,
-            date: historyDate,
-          },
-        },
-        create: {
-          subAccountId: subAccount.id,
-          date: historyDate,
-          balance,
-        },
-        update: {
-          balance,
-        },
-      });
-      saved++;
+    const rows = [...mergedHistoryByDate]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, balance]) => ({
+        subAccountId: subAccount.id,
+        date: new Date(`${day}T08:00:00+09:00`),
+        balance,
+      }));
+    const BATCH_SIZE = 250;
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const batch = rows.slice(i, i + BATCH_SIZE);
+      try {
+        await saveBalanceSnapshots(subAccount.id, batch);
+        saved += batch.length;
+      } catch (error) {
+        logger.warn(
+          { errorType: error instanceof Error ? error.name : typeof error },
+          "Bulk balance history write failed. Retrying in order.",
+        );
+        // 不正行に達するまで保存する従来の挙動を保つ．
+        for (const row of batch) {
+          await prisma.balanceHistory.upsert({
+            where: {
+              subAccountId_date: {
+                subAccountId: row.subAccountId,
+                date: row.date,
+              },
+            },
+            create: row,
+            update: { balance: row.balance },
+          });
+          saved++;
+        }
+      }
     }
   } catch (error) {
     logger.warn(
@@ -2510,9 +2523,53 @@ async function saveTransactionsToDatabase(
     allSubAccountsInDb,
   );
 
+  const SAVE_BATCH_SIZE = 250;
+  const pending: Array<{ subAccountId: string; tx: ScrapedTransaction }> = [];
+
+  /** 通常明細をまとめて追加し，失敗時は従来どおり行ごとに確定する． */
+  async function savePendingTransactions(): Promise<void> {
+    const batch = pending.splice(0);
+    if (batch.length === 0) return;
+    try {
+      const data = await Promise.all(
+        batch.map(async ({ subAccountId, tx }) => ({
+          id: await generateTransactionId(
+            subAccountId,
+            tx.date,
+            tx.amount,
+            tx.desc,
+          ),
+          subAccountId,
+          date: toUtcDateOnly(tx.date),
+          amount: tx.amount,
+          desc: tx.desc,
+        })),
+      );
+      // 既存の分類や手動で設定した振替を保持する．
+      await prisma.transaction.createMany({ data, skipDuplicates: true });
+      savedCount += batch.length;
+    } catch (error) {
+      logger.warn(
+        { errorType: error instanceof Error ? error.name : typeof error },
+        "Bulk transaction write failed. Retrying in order.",
+      );
+      for (const { subAccountId, tx } of batch) {
+        if (
+          await saveSingleTransaction(subAccountId, tx.date, tx.amount, tx.desc)
+        ) {
+          savedCount++;
+        } else {
+          countSyncFailure(failures, "transactionSave");
+        }
+      }
+    }
+  }
+
   for (const tx of transactions) {
     // 振替取引の場合、両方の子口座に記録
     if (tx.isTransfer) {
+      // 同じ ID の通常明細と振替は，従来と同じ順序で保存する．
+      await savePendingTransactions();
       // 同じ振替を重複処理しないようにチェック
       const transferKey = `${tx.date}-${tx.msgUrlId}`;
       const robustTransferKey = tx.msgUrlId
@@ -2587,20 +2644,10 @@ async function saveTransactionsToDatabase(
       continue;
     }
 
-    if (
-      await saveSingleTransaction(
-        subAccount.id,
-        tx.date,
-        tx.amount,
-        tx.desc,
-        false,
-      )
-    ) {
-      savedCount++;
-    } else {
-      countSyncFailure(failures, "transactionSave");
-    }
+    pending.push({ subAccountId: subAccount.id, tx });
+    if (pending.length >= SAVE_BATCH_SIZE) await savePendingTransactions();
   }
+  await savePendingTransactions();
 
   // 3.5 新規口座追加時にも既存明細の振替関係を再構築する
   const providerMainAccounts = await prisma.mainAccount.findMany({
@@ -2661,68 +2708,30 @@ async function recalculateLiabilityHistory(
   const today = todayJST();
   const todayStr = formatJSTDate(today);
 
-  // DBから全取引を取得（スクレイピング結果に依存しない）
-  const liabilityTransferIds = subAccounts.map(sa => sa.id);
-  const allTransactions = await prisma.transaction.findMany({
+  const groupedTransactions = await prisma.transaction.groupBy({
+    by: ["subAccountId", "date"],
     where: {
-      subAccountId: { in: liabilityTransferIds },
-      isTransfer: false,
+      subAccountId: { in: subAccounts.map(sa => sa.id) },
+      // 返済は従来どおり未来日も含め，通常取引だけを当日までに絞る．
+      OR: [
+        { isTransfer: true },
+        { isTransfer: false, date: { lte: toUtcDateOnly(todayStr) } },
+      ],
     },
-    select: {
-      id: true,
-      subAccountId: true,
-      date: true,
-      amount: true,
-    },
+    _sum: { amount: true },
   });
-
-  // DBから全振替を取得（返済）
-  const allTransfers = await prisma.transaction.findMany({
-    where: {
-      subAccountId: { in: liabilityTransferIds },
-      isTransfer: true,
-    },
-    select: {
-      subAccountId: true,
-      date: true,
-      amount: true,
-    },
-  });
-
-  // 負債口座 ID → 日付ごとの返済額をグループ化
-  // 同じプロバイダーに同名の負債口座があると明細が混ざるため，名前ではなく ID で照合する
-  // 振替（負債→銀行）の amount は正の値（返済額）
-  const incomingTransfers = new Map<string, number>(); // subAccountId::date → 返済額
-  for (const tx of allTransfers) {
-    const dateStr = formatJSTDate(tx.date);
-    const key = `${tx.subAccountId}::${dateStr}`;
-    const existing = incomingTransfers.get(key) ?? 0;
-    incomingTransfers.set(key, existing + tx.amount);
+  const totalsByAccount = new Map<string, Map<string, number>>();
+  for (const tx of groupedTransactions) {
+    const totals =
+      totalsByAccount.get(tx.subAccountId) ?? new Map<string, number>();
+    totals.set(formatJSTDate(tx.date), tx._sum.amount ?? 0);
+    totalsByAccount.set(tx.subAccountId, totals);
   }
 
   let totalSaved = 0;
 
   for (const sa of subAccounts) {
-    // 1. 通常取引を日付→合計額の Map に集約
-    const txMap = new Map<string, number>(); // date → 同日の合計 amount
-    for (const tx of allTransactions) {
-      if (tx.subAccountId !== sa.id) continue;
-      const dateStr = formatJSTDate(tx.date);
-      if (dateStr > todayStr) continue;
-      const existing = txMap.get(dateStr) ?? 0;
-      txMap.set(dateStr, existing + tx.amount);
-    }
-
-    // 2. 銀行口座からの振替（返済）を追加
-    //    同日のスクレイピング取引（購入など）と返済をネット化して合計する
-    //    （同日に購入と返済の両方が存在する場合、別々に処理すると逆算時に重複計算になる）
-    for (const [key, amount] of incomingTransfers) {
-      const [subAccountId, dateStr] = key.split("::");
-      if (subAccountId !== sa.id) continue;
-      const existing = txMap.get(dateStr) ?? 0;
-      txMap.set(dateStr, existing + amount);
-    }
-
+    const txMap = totalsByAccount.get(sa.id) ?? new Map<string, number>();
     // 日付ごとの集約済み取引を配列に変換
     const txsByDate: Array<{ date: string; amount: number }> = Array.from(
       txMap.entries(),
