@@ -1,94 +1,50 @@
 [tools]
-node = "24.21.0"
+node = "24.22.3"
 # pnpm 12 の npm パッケージは postinstall で bin をネイティブバイナリに置き換える．
 # mise の npm バックエンド（aube）は lifecycle scripts を実行せず壊れた bin が残るので，ビルド済みバイナリを取る aqua を使う
-"aqua:pnpm/pnpm" = "12.8.1"
-
-[tasks.install]
-description = "Install dependencies"
-run = "pnpm install"
+"aqua:pnpm/pnpm" = "12.23.0"
 
 [tasks.setup]
-description = "Setup development environment (Create .env, Install deps, Start DB, Migrate & Seed)"
-depends = ["install"]
+description = "Install dependencies, initialize the database, and prepare local credentials"
 run = [
-  "cp -n .env.example .env || true",
-  "rm -rf node_modules",
+  "test -e .env || cp .env.example .env",
   "pnpm install",
-  "docker compose down --remove-orphans",
-  "docker compose up -d db --wait",
-  "pnpm prisma migrate dev --name init",
-  "pnpm prisma generate",
-  "pnpm prisma db seed",
-  "mise run setup:secrets"
+  "mise run db:cli -- sh -ec 'pnpm exec prisma migrate deploy && pnpm exec prisma generate && pnpm exec prisma db seed'",
+  "bash scripts/generate-op-secrets.sh"
 ]
-
-[tasks."setup:secrets"]
-description = "Generate OP_SECRETS_FILE for local debugging (reads from 1Password CLI)"
-run = "bash scripts/generate-op-secrets.sh"
 
 [tasks.dev]
 description = "Start development server"
-depends = ["install"]
-run = "pnpm dev"
+depends = ["dev:mount"]
+run = 'docker compose run --rm --build --service-ports --user "$(id -u):$(id -g)" dev sh -ec "pnpm exec prisma generate && exec pnpm dev"'
 
-[tasks.build]
-description = "Build application (prisma generate + next build)"
-depends = ["install"]
-run = "pnpm prisma generate && pnpm next build"
-
-[tasks.start]
-description = "Start production server"
-run = "pnpm start"
+[tasks."dev:mount"]
+description = "Create the mount point for the development container's dependency volume"
+hide = true
+run = "mkdir -p node_modules"
 
 [tasks.check]
-description = "Run type check and linter"
-depends = ["install"]
-run = "pnpm format && pnpm lint && pnpm typecheck"
+description = "Check formatting, lint, types, and tests"
+run = "pnpm exec prisma generate && pnpm exec biome ci ./src && pnpm typecheck && pnpm test"
 
-[tasks."db:up"]
-description = "Start database container"
-run = "docker compose up -d"
-
-[tasks."db:down"]
-description = "Stop database container"
-run = "docker compose down"
+[tasks."db:cli"]
+description = "Run a command inside the development container on the database network"
+depends = ["dev:mount"]
+run = 'docker compose run --rm --build --user "$(id -u):$(id -g)" dev'
 
 [tasks."db:reset"]
 description = "Reset database (wipe data and re-seed)"
-depends = ["install"]
-run = [
-  "pnpm prisma migrate reset --force",
-  "pnpm prisma db seed"
-]
+run = "mise run db:cli -- sh -ec 'pnpm exec prisma migrate reset --force && pnpm exec prisma generate && pnpm exec prisma db seed'"
 
 [tasks."db:studio"]
 description = "Open Prisma Studio"
-depends = ["install"]
-run = "pnpm prisma studio"
+depends = ["dev:mount"]
+run = 'docker compose run --rm --build --user "$(id -u):$(id -g)" --publish 127.0.0.1:5555:5555 dev pnpm exec prisma studio --port 5555 --browser none'
 
 [tasks."db:check"]
 description = "Print counts and samples of providers, accounts and holding history for debugging"
-depends = ["install"]
-run = "pnpm tsx scripts/db-check.ts"
-
-[tasks."docker:build"]
-description = "Build app and db containers with docker compose"
-run = "docker compose build"
-
-[tasks."docker:up"]
-description = "Start app stack (app + db) with docker compose"
-run = "docker compose up -d --remove-orphans"
-
-[tasks."docker:down"]
-description = "Stop app stack containers"
-run = "docker compose down"
-
-[tasks."docker:logs"]
-description = "Show app stack logs"
-run = "docker compose logs -f --tail=200"
+run = "mise run db:cli -- sh -ec 'pnpm exec prisma generate && pnpm exec tsx scripts/db-check.ts'"
 
 [tasks.sync]
 description = "Run scrapers manually"
-depends = ["install"]
-run = "pnpm tsx src/scripts/sync.ts"
+run = "mise run db:cli -- sh -ec 'pnpm exec prisma generate && pnpm exec tsx src/scripts/sync.ts'"

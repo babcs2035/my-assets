@@ -84,13 +84,10 @@ mise run setup
 `mise run setup` は以下の処理を自動実行する．
 
 1. `.env.example` から `.env` を生成（既存の `.env` は上書きされない）
-2. 依存関係のインストール (`pnpm install`)
-3. 実行中コンテナの停止 (`docker compose down --remove-orphans`)
-4. PostgreSQL コンテナの起動 (`docker compose up -d db --wait`)
-5. マイグレーションの実行 (`prisma migrate dev --name init`)
-6. Prisma クライアントの再生成 (`prisma generate`)
-7. シードデータの投入 (`prisma db seed`)
-8. 1Password から `data/runtime/op-secrets.json` を生成 (`mise run setup:secrets`．`OP_VAULT` 未設定の場合は警告のみで終了)
+2. ホストの開発ツール用の依存関係をインストール（`pnpm install`）
+3. PostgreSQL を起動し，開発コンテナで既存のマイグレーションを適用（`prisma migrate deploy`）
+4. Prisma クライアントを生成し，シードデータを投入
+5. 1Password から `data/runtime/op-secrets.json` を生成（`bash scripts/generate-op-secrets.sh`．`OP_VAULT` が未設定の場合は警告を出して終了する）
 
 ### 開発サーバーの起動
 
@@ -101,6 +98,26 @@ mise dev
 basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-assets` にアクセスする．
 
 ## アーキテクチャ
+
+開発サーバーは Compose 内で起動し，ホストでのソース編集を反映する．PostgreSQL への接続には Compose 内の `db` を使い，ホストに DB ポートを公開しない．既存の `.env` から `DB_PORT` とホスト向けの `DATABASE_URL` は削除できる．
+
+ホストで動く llama-server を使う場合は，`LLAMA_SERVER_URL` に `http://host.docker.internal:8080/v1/chat/completions` など，コンテナから到達できる URL を指定する．Linux では llama-server が Docker のホストゲートウェイからも接続を受け付けるように設定する．
+
+### 開発用 DB の操作
+
+| 操作 | コマンド |
+| :--- | :--- |
+| マイグレーションを作成・適用する | `mise run db:cli -- pnpm exec prisma migrate dev --name <名前>` |
+| Prisma Studio を開く | `mise run db:studio` を実行し，`http://localhost:5555` にアクセスする |
+| テーブルの件数とサンプルを確認する | `mise run db:check` |
+| DB を初期化してシードデータを入れ直す | `mise run db:reset` |
+| プロバイダーを手動で同期する | `mise run sync` |
+
+### 検証とコンテナ管理
+
+- `mise run check` でフォーマット，lint，型，テストを確認する．
+- `pnpm install` で依存関係をインストールし，`pnpm build` でアプリをビルドする．
+- `docker compose up --build app` で本番用イメージをローカルで起動する．ログは `docker compose logs -f app` で確認し，`docker compose down` で停止する．
 
 ### 1. プロバイダー管理 (`Provider` モデル)
 

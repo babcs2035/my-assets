@@ -3,7 +3,8 @@
 // migration にしないのは，prisma migrate deploy がデプロイ時に自動で走り，件数を確かめる前に本番データが変わるためである．
 // 既定は対象を表示するだけで，--apply を付けたときだけアプリが作った側（UUID の明細）の金額を負にする．
 //
-// 使い方: pnpm tsx scripts/repair-manual-transfer-signs.ts [--apply]
+// mise run db:cli -- sh -ec 'pnpm exec prisma generate && pnpm exec tsx scripts/repair-manual-transfer-signs.ts'
+// 更新するときは，引用符の内側でスクリプト名の後ろに --apply を付ける．
 
 // prisma.ts は読み込み時に DATABASE_URL を読むので，それより前に .env を読み込む
 import "dotenv/config";

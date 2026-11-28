@@ -18,7 +18,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3000/my-assets/analysis').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+          "fetch('http://127.0.0.1:3000/my-assets/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
@@ -26,22 +26,45 @@ services:
       start_period: 120s
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
-    environment:
+    environment: &app-environment
       # db サービスと同じ環境変数から接続先を組み立てる（.env.example 由来のパスワードでも一致する）
       DATABASE_URL: postgresql://${POSTGRES_USER:-my-assets_user}:${POSTGRES_PASSWORD:-my-assets_password}@db:5432/${POSTGRES_DB:-my-assets}
       TZ: Asia/Tokyo
       APP_PORT: ${APP_PORT:-3000}
       OP_SERVICE_ACCOUNT_TOKEN: ${OP_SERVICE_ACCOUNT_TOKEN:-}
       OP_MF_ITEM_ID: ${OP_MF_ITEM_ID:-MF_Main}
+      LLAMA_SERVER_URL: ${LLAMA_SERVER_URL:-}
+      LLAMA_MODEL_NAME: ${LLAMA_MODEL_NAME:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./data/runtime/op-secrets.json:/app/op-secrets.json:ro
     depends_on:
       db:
         condition: service_healthy
-
+  dev:
+    profiles: [development]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    environment:
+      <<: *app-environment
+      HOME: /tmp
+      OP_SECRETS_FILE: /app/data/runtime/op-secrets.json
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     container_name: my-assets-db
     restart: unless-stopped
     # postgres のエラーログには失敗した SQL の値が出ることがあるので，app と同じく上限を設ける
@@ -54,14 +77,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-my-assets_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-my-assets_password}
       POSTGRES_DB: ${POSTGRES_DB:-my-assets}
-      DB_PORT: ${DB_PORT:-5432}
       TZ: Asia/Tokyo
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:${DB_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-my-assets_user} -d ${POSTGRES_DB:-my-assets}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
