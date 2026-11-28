@@ -12,7 +12,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
       className="toaster group"
       position="bottom-right"
       // 既定の "Notifications" は英語で読み上げられるため日本語にする (sonner が後ろにショートカット表記を足す)

@@ -1,54 +1,23 @@
 "use client";
 
 import { ResponsiveSankey } from "@nivo/sankey";
-import { useMemo } from "react";
+import {
+  CASHFLOW_SUMMARY_COLORS,
+  CHART_COLORS,
+  EXPENSE_CATEGORY_COLORS,
+  INCOME_CATEGORY_COLORS,
+} from "@/lib/chart-colors";
 import { formatCurrency } from "@/lib/utils";
 
 type SankeyData = Awaited<
-  ReturnType<typeof import("@/actions/income-expense").getMonthlyIncomeExpense>
+  ReturnType<
+    typeof import("@/actions/income-expense").getMonthlyIncomeExpenseView
+  >
 >;
 
 interface CashflowSankeyProps {
   data: SankeyData;
 }
-
-// income-expense-content.tsx と同じカラーパレット
-const incomeColorPalette = [
-  "#10b981",
-  "#14b8a6",
-  "#06b6d4",
-  "#3b82f6",
-  "#8b5cf6",
-  "#a855f7",
-];
-
-const expenseColorPalette = [
-  "#ef4444",
-  "#f97316",
-  "#f59e0b",
-  "#eab308",
-  "#84cc16",
-  "#22c55e",
-  "#14b8a6",
-  "#06b6d4",
-  "#3b82f6",
-  "#8b5cf6",
-  "#ec4899",
-  "#6b7280",
-];
-
-// 集計ノードの色．どちらのパレットにもない淡い色にして，カテゴリーのノードと見分けられるようにする (IE-7)．
-// 赤字と黒字は意味が伝わるよう色相だけ残す
-const AGGREGATE_NODE_COLORS = {
-  ratio: "#d4d4d8",
-  deficit: "#fca5a5",
-  surplus: "#6ee7b7",
-} as const;
-
-// 1 ノードあたりの高さ (nodeThickness 20 + nodeSpacing 20)
-const SANKEY_NODE_PITCH = 40;
-// サンキー図の最小高さ
-const SANKEY_MIN_HEIGHT = 300;
 
 /**
  * Sankey ノード ID からカテゴリ名を取得するヘルパーである．
@@ -97,268 +66,165 @@ function aggregateLabel(id: string, totalIncome: number, totalExpense: number) {
  * ratioノードの値 = max(収入合計, 支出合計)
  * 色は income-expense-content.tsx と同じパレットをインデックスベースで使用
  */
-export function CashflowSankey({ data }: CashflowSankeyProps) {
-  const sankeyData = useMemo(() => {
-    const { totalIncome, totalExpense, incomeByCategory, expenseByCategory } =
-      data;
-
-    if (incomeByCategory.length === 0 || expenseByCategory.length === 0) {
-      return null;
-    }
-
-    const balance = totalIncome - totalExpense;
-    const hasDeficit = balance < 0;
-    const deficitAmount = hasDeficit ? Math.abs(balance) : 0;
-    const surplusAmount = hasDeficit ? 0 : balance;
-
-    // 3 つの明確な縦列（カラム）を確保：
-    // カラム0: 収入カテゴリ（+赤字分）
-    // カラム1: ratioノード（収入合計 + 赤字分）
-    // カラム2: 支出カテゴリ（+収支分）
-    const nodes: Array<{ id: string; value: number }> = [
-      // カラム0: 収入カテゴリ
-      ...incomeByCategory.map(i => ({
-        id: `income-${i.name}`,
-        value: i.amount,
-      })),
-      // カラム0: 赤字分（赤字の場合のみ）
-      ...(hasDeficit
-        ? [
-            {
-              id: "deficit",
-              value: deficitAmount,
-            },
-          ]
-        : []),
-      // カラム1: ratioノード（収入合計 + 赤字分 = max(収入,支出)）
-      {
-        id: "ratio",
-        value: Math.max(totalIncome, totalExpense),
-      },
-      // カラム2: 支出カテゴリ
-      ...expenseByCategory.map(e => ({
-        id: `expense-${e.name}`,
-        value: e.amount,
-      })),
-      // カラム2: 収支分（黒字の場合のみ）
-      ...(surplusAmount > 0
-        ? [
-            {
-              id: "surplus",
-              value: surplusAmount,
-            },
-          ]
-        : []),
-    ];
-
-    // フロー構造:
-    // 収入カテゴリ → ratioノード
-    // 赤字分 → ratioノード（赤字の場合）
-    // ratioノード → 支出カテゴリ
-    // ratioノード → 収支分（黒字の場合）
-    const links: Array<{ source: string; target: string; value: number }> = [];
-
-    // 収入カテゴリ → ratioノード
-    incomeByCategory.forEach(income => {
-      links.push({
-        source: `income-${income.name}`,
-        target: "ratio",
-        value: income.amount,
-      });
-    });
-
-    // 赤字分 → ratioノード（赤字の場合）
-    if (hasDeficit) {
-      links.push({
-        source: "deficit",
-        target: "ratio",
-        value: deficitAmount,
-      });
-    }
-
-    // ratioノード → 支出カテゴリ
-    expenseByCategory.forEach(expense => {
-      links.push({
-        source: "ratio",
-        target: `expense-${expense.name}`,
-        value: expense.amount,
-      });
-    });
-
-    // ratioノード → 収支分（黒字の場合）
-    if (surplusAmount > 0) {
-      links.push({
-        source: "ratio",
-        target: "surplus",
-        value: surplusAmount,
-      });
-    }
-
-    return { nodes, links };
-  }, [data]);
-
-  if (!sankeyData) return null;
-
-  const { nodes, links } = sankeyData;
-
-  // 固定高さだとノード数が多いカラムで overflow するため，
-  // 最もノードが多いカラムに基づいて高さを動的に計算する
-  const incomeColumnCount = nodes.filter(
-    n => n.id.startsWith("income-") || n.id === "deficit",
-  ).length;
-  const expenseColumnCount = nodes.filter(
-    n => n.id.startsWith("expense-") || n.id === "surplus",
-  ).length;
-  const chartHeight = Math.max(
-    SANKEY_MIN_HEIGHT,
-    Math.max(incomeColumnCount, expenseColumnCount) * SANKEY_NODE_PITCH + 40,
-  );
+export function CashflowSankey({
+  data,
+}: CashflowSankeyProps): React.JSX.Element | null {
+  if (!data.sankey) return null;
+  const { nodes, links, height: chartHeight } = data.sankey;
 
   // チャート本体とツールチップの点で同じ色を出す必要があるため，ノードの色は 1 か所で決める．
   // カテゴリーの色は income-expense-content.tsx の円グラフと揃えるため，種類ごとの並び順で引く
   const nodeColor = (id: string): string => {
     if (id === "ratio" || id === "deficit" || id === "surplus") {
-      return AGGREGATE_NODE_COLORS[id];
+      return CASHFLOW_SUMMARY_COLORS[id];
     }
     if (id.startsWith("income-")) {
       const incomeNodes = nodes.filter(n => n.id.startsWith("income-"));
       const idx = incomeNodes.findIndex(n => n.id === id);
-      return incomeColorPalette[idx % incomeColorPalette.length];
+      return INCOME_CATEGORY_COLORS[idx % INCOME_CATEGORY_COLORS.length];
     }
     if (id.startsWith("expense-")) {
       const expenseNodes = nodes.filter(n => n.id.startsWith("expense-"));
       const idx = expenseNodes.findIndex(n => n.id === id);
-      return expenseColorPalette[idx % expenseColorPalette.length];
+      return EXPENSE_CATEGORY_COLORS[idx % EXPENSE_CATEGORY_COLORS.length];
     }
-    return "#6b7280";
+    return CHART_COLORS.neutral;
   };
 
   return (
     // 左右 120px のラベルマージンは固定のため，モバイル（375px）では描画域が
     // 不足する。最小幅を確保した内側コンテナを横スクロール可能にして対処する
-    <div className="w-full overflow-x-auto">
-      <div
-        className="w-full min-w-[560px]"
-        style={{ height: `${chartHeight}px` }}
+    <div className="@container">
+      <p className="mb-2 text-xs text-muted-foreground @min-[560px]:hidden">
+        左右にスクロールして全体を表示
+      </p>
+      <section
+        aria-label="キャッシュフロー図"
+        className="w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <ResponsiveSankey
-          data={{ nodes, links }}
-          margin={{ top: 10, right: 120, bottom: 10, left: 120 }}
-          align="justify"
-          colors={node => nodeColor(node.id)}
-          nodeOpacity={1}
-          nodeHoverOpacity={1}
-          nodeThickness={20}
-          nodeSpacing={20}
-          nodeBorderWidth={0}
-          nodeBorderRadius={3}
-          linkOpacity={0.65}
-          linkHoverOpacity={0.9}
-          linkContract={3}
-          enableLinkGradient={true}
-          labelPosition="outside"
-          labelOrientation="horizontal"
-          labelPadding={12}
-          // ダークテーマ: 白文字でコントラスト確保
-          labelTextColor="#fff"
-          label={node => {
-            const aggregate = aggregateLabel(
-              node.id,
-              data.totalIncome,
-              data.totalExpense,
-            );
-            if (aggregate) return aggregate;
+        <div
+          className="w-full min-w-[560px]"
+          style={{ height: `${chartHeight}px` }}
+        >
+          <ResponsiveSankey
+            data={{ nodes, links }}
+            animate={false}
+            margin={{ top: 10, right: 120, bottom: 10, left: 120 }}
+            align="justify"
+            colors={node => nodeColor(node.id)}
+            nodeOpacity={1}
+            nodeHoverOpacity={1}
+            nodeThickness={20}
+            nodeSpacing={20}
+            nodeBorderWidth={0}
+            nodeBorderRadius={3}
+            linkOpacity={0.38}
+            linkHoverOpacity={0.7}
+            linkContract={3}
+            labelPosition="outside"
+            labelOrientation="horizontal"
+            labelPadding={12}
+            theme={{ text: { fontSize: "var(--font-size-chart)" } }}
+            labelTextColor="var(--color-foreground)"
+            label={node => {
+              const aggregate = aggregateLabel(
+                node.id,
+                data.totalIncome,
+                data.totalExpense,
+              );
+              if (aggregate) return aggregate;
 
-            // チャート上のラベルはサブカテゴリーのみ表示（幅制限のため）
-            const displayId = categoryName(node.id, true);
+              // チャート上のラベルはサブカテゴリーのみ表示（幅制限のため）
+              const displayId = categoryName(node.id, true);
 
-            const value = node.value || 0;
-            // 支出ノードは支出合計，収入ノードは収入合計を基準にする
-            // （すべてを収入合計で割ると赤字月で「120%」のような表示になる）
-            const base = node.id.startsWith("expense-")
-              ? data.totalExpense
-              : data.totalIncome;
-            const pct = base === 0 ? "0" : ((value / base) * 100).toFixed(0);
+              const value = node.value || 0;
+              // 支出ノードは支出合計，収入ノードは収入合計を基準にする
+              // （すべてを収入合計で割ると赤字月で「120%」のような表示になる）
+              const base = node.id.startsWith("expense-")
+                ? data.totalExpense
+                : data.totalIncome;
+              const pct = base === 0 ? "0" : ((value / base) * 100).toFixed(0);
 
-            return `${displayId} ${pct}%`;
-          }}
-          nodeTooltip={({ node }) => {
-            // ツールチップには幅の余裕があるため，main/sub 全体を表示する
-            let displayName = categoryName(node.id, false);
+              return `${displayId} ${pct}%`;
+            }}
+            nodeTooltip={({ node }) => {
+              // ツールチップには幅の余裕があるため，main/sub 全体を表示する
+              let displayName = categoryName(node.id, false);
 
-            // 集約ノードの displayName を日本語化
-            const aggregate = aggregateLabel(
-              node.id,
-              data.totalIncome,
-              data.totalExpense,
-            );
-            if (aggregate) displayName = aggregate;
+              // 集約ノードの displayName を日本語化
+              const aggregate = aggregateLabel(
+                node.id,
+                data.totalIncome,
+                data.totalExpense,
+              );
+              if (aggregate) displayName = aggregate;
 
-            const dotColor = nodeColor(node.id);
+              const dotColor = nodeColor(node.id);
 
-            return (
-              <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-sm relative z-50 max-w-[280px]">
-                <div className="flex items-center justify-between gap-4 text-sm">
-                  <span className="flex items-center gap-1.5 text-zinc-300 min-w-0">
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: dotColor }}
-                    />
-                    <span className="text-sm truncate whitespace-nowrap flex-1">
-                      {displayName}
-                    </span>
-                  </span>
-                  <span className="font-mono font-bold text-zinc-100 shrink-0">
-                    {formatCurrency(node.value || 0)}
-                  </span>
-                </div>
-              </div>
-            );
-          }}
-          linkTooltip={({ link }) => {
-            let srcId = categoryName(link.source.id, false);
-            let tgtId = categoryName(link.target.id, false);
-
-            // 集約ノードの日本語化
-            const srcAggregate = aggregateLabel(
-              link.source.id,
-              data.totalIncome,
-              data.totalExpense,
-            );
-            if (srcAggregate) srcId = srcAggregate;
-            const tgtAggregate = aggregateLabel(
-              link.target.id,
-              data.totalIncome,
-              data.totalExpense,
-            );
-            if (tgtAggregate) tgtId = tgtAggregate;
-
-            return (
-              <div className="rounded-lg border border-zinc-700 bg-zinc-900 p-3 shadow-sm relative z-50 max-w-[280px]">
-                <div className="mb-1.5 text-sm text-zinc-400 truncate whitespace-nowrap">
-                  {srcId} → {tgtId}
-                </div>
-                <div className="space-y-1.5">
+              return (
+                <div className="chart-tooltip relative z-50 max-w-[280px]">
                   <div className="flex items-center justify-between gap-4 text-sm">
-                    <span className="flex items-center gap-1.5 text-zinc-300 min-w-0">
+                    <span className="flex items-center gap-1.5 text-secondary-foreground min-w-0">
                       <span
                         className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: "#6b7280" }}
+                        style={{ backgroundColor: dotColor }}
                       />
-                      <span className="truncate whitespace-nowrap flex-1">
-                        流量
+                      <span className="text-sm truncate whitespace-nowrap flex-1">
+                        {displayName}
                       </span>
                     </span>
-                    <span className="font-mono font-bold text-zinc-100 shrink-0">
-                      {formatCurrency(link.value)}
+                    <span className="tabular-nums font-bold text-foreground shrink-0">
+                      {formatCurrency(node.value || 0)}
                     </span>
                   </div>
                 </div>
-              </div>
-            );
-          }}
-        />
-      </div>
+              );
+            }}
+            linkTooltip={({ link }) => {
+              let srcId = categoryName(link.source.id, false);
+              let tgtId = categoryName(link.target.id, false);
+
+              // 集約ノードの日本語化
+              const srcAggregate = aggregateLabel(
+                link.source.id,
+                data.totalIncome,
+                data.totalExpense,
+              );
+              if (srcAggregate) srcId = srcAggregate;
+              const tgtAggregate = aggregateLabel(
+                link.target.id,
+                data.totalIncome,
+                data.totalExpense,
+              );
+              if (tgtAggregate) tgtId = tgtAggregate;
+
+              return (
+                <div className="chart-tooltip relative z-50 max-w-[280px]">
+                  <div className="mb-1.5 text-sm text-muted-foreground truncate whitespace-nowrap">
+                    {srcId} → {tgtId}
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-4 text-sm">
+                      <span className="flex items-center gap-1.5 text-secondary-foreground min-w-0">
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: CHART_COLORS.neutral }}
+                        />
+                        <span className="truncate whitespace-nowrap flex-1">
+                          流量
+                        </span>
+                      </span>
+                      <span className="tabular-nums font-bold text-foreground shrink-0">
+                        {formatCurrency(link.value)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }}
+          />
+        </div>
+      </section>
     </div>
   );
 }

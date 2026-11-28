@@ -19,11 +19,11 @@ import {
   useTransition,
 } from "react";
 import { toast } from "sonner";
-import { getCategories } from "@/actions/categories";
+import type { getCategories } from "@/actions/categories";
 import {
-  getMonthlyCalendarData,
-  getTransactionFilterOptions,
-  getTransactions,
+  type getTransactionFilterOptions,
+  getTransactionPageData,
+  type getTransactions,
   updateTransactionCategory,
 } from "@/actions/transactions";
 import { CalendarGrid } from "@/components/transactions/calendar-grid";
@@ -118,20 +118,29 @@ function SortIcon({
   sortDir: SortDirection;
 }) {
   if (sortKey !== columnKey) {
-    return <ArrowUpDown className="ml-1 h-3 w-3 text-zinc-500" />;
+    return <ArrowUpDown className="ml-1 h-3 w-3 text-muted-foreground" />;
   }
   return sortDir === "asc" ? (
-    <ChevronUp className="ml-1 h-3 w-3 text-zinc-300" />
+    <ChevronUp className="ml-1 h-3 w-3 text-secondary-foreground" />
   ) : (
-    <ChevronDown className="ml-1 h-3 w-3 text-zinc-300" />
+    <ChevronDown className="ml-1 h-3 w-3 text-secondary-foreground" />
   );
 }
 
+/** 明細とカレンダーを表示し，変更された条件に応じて再取得する． */
 export function TransactionsContent({
   initialState,
+  initialData,
+  initialCategories: categories,
+  initialOptions: filterOptions,
+  optionsFailed,
 }: {
   initialState: TransactionsInitialState;
-}) {
+  initialData: Awaited<ReturnType<typeof getTransactionPageData>> | null;
+  initialCategories: Category[];
+  initialOptions: FilterOption[];
+  optionsFailed: boolean;
+}): React.JSX.Element {
   // 月の切り替えと同じく UTC 真夜中で生成する（DB の日付規約と同一）
   const [currentDate, setCurrentDate] = useState<Date>(
     () => new Date(Date.UTC(initialState.year, initialState.month - 1, 1)),
@@ -140,24 +149,24 @@ export function TransactionsContent({
     initialState.day,
   );
   const [page, setPage] = useState(initialState.page);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [totalPages, setTotalPages] = useState(1);
+  const [transactions, setTransactions] = useState<Transaction[]>(
+    initialData?.list.transactions ?? [],
+  );
+  const [totalPages, setTotalPages] = useState(
+    initialData?.list.totalPages ?? 1,
+  );
   const [calendarData, setCalendarData] = useState<
     Record<string, { income: number; expense: number }>
-  >({});
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [filterOptions, setFilterOptions] = useState<FilterOption[]>([]);
+  >(initialData?.calendar ?? {});
   const [selectedMainAccountId, setSelectedMainAccountId] = useState(
     initialState.mainAccountId,
   );
   const [selectedSubAccountId, setSelectedSubAccountId] = useState(
     initialState.subAccountId,
   );
-  // 初期値 false では初回の取得が始まる前に「この月の明細はありません．」が一瞬出る (TX-10)．
-  // マウント時の effect で fetchData が必ず走り finally で false に戻るので，true から始める
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   // 取得に失敗したことを一覧の場所に出し，再試行できるようにする (TX-9)
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(initialData === null);
   const [, startTransition] = useTransition();
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -204,113 +213,137 @@ export function TransactionsContent({
    * ローカルなローディング状態を管理しながら実行する．
    */
   const requestIdRef = useRef(0);
-  const fetchData = useCallback(() => {
-    // 高速な月切り替え等で競合したフェッチの古い結果が
-    // 新しい結果を上書きするのを防ぐ
-    const requestId = ++requestIdRef.current;
-    setIsLoading(true);
-    startTransition(async () => {
-      try {
-        const [txResult, calResult] = await Promise.all([
-          getTransactions({
-            mainAccountId: activeMainAccountId,
-            subAccountId: activeSubAccountId,
-            year,
-            month,
-            day: selectedDay ?? undefined,
-            page,
-            pageSize: 50,
-            sortKey,
-            sortDir,
-          }),
-          getMonthlyCalendarData(year, month, {
-            mainAccountId: activeMainAccountId,
-            subAccountId: activeSubAccountId,
-          }),
-        ]);
-        // 古いフェッチの結果は破棄する
-        if (requestId !== requestIdRef.current) return;
-        // ソートはサーバー側で全件に対して行い済み
-        setTransactions(txResult.transactions);
-        setTotalPages(txResult.totalPages);
-        setCalendarData(calResult);
-        setLoadFailed(false);
-        // URL で件数より大きいページ番号を開くと空の一覧になるため，最後のページに寄せる (TX-7)
-        if (page > txResult.totalPages) {
-          setPage(Math.max(txResult.totalPages, 1));
-        }
-      } catch {
-        if (requestId !== requestIdRef.current) return;
-        // 前の月のデータを残すと，新しい年月の見出しの下に古い明細と合計が並ぶ (TX-9)
-        setTransactions([]);
-        setTotalPages(1);
-        setCalendarData({});
-        setLoadFailed(true);
-        toast.error("データの取得に失敗しました．");
-      } finally {
-        if (requestId === requestIdRef.current) setIsLoading(false);
-      }
-    });
-  }, [
-    activeMainAccountId,
-    activeSubAccountId,
+  const calendarKey = JSON.stringify([
     year,
     month,
+    selectedMainAccountId,
+    selectedSubAccountId,
+  ]);
+  const lastCalendarKey = useRef(initialData ? calendarKey : null);
+  const listKey = JSON.stringify([
+    calendarKey,
     selectedDay,
     page,
     sortKey,
     sortDir,
   ]);
+  const lastListKey = useRef(listKey);
+  const previousInitialData = useRef(initialData);
+  const fetchData = useCallback(
+    (forceCalendar = false) => {
+      const requestId = ++requestIdRef.current;
+      setIsLoading(true);
+      startTransition(async () => {
+        try {
+          const { list: txResult, calendar: calResult } =
+            await getTransactionPageData(
+              {
+                mainAccountId: activeMainAccountId,
+                subAccountId: activeSubAccountId,
+                year,
+                month,
+                day: selectedDay ?? undefined,
+                page,
+                pageSize: 50,
+                sortKey,
+                sortDir,
+              },
+              forceCalendar || lastCalendarKey.current !== calendarKey,
+            );
+          // 古いフェッチの結果は破棄する
+          if (requestId !== requestIdRef.current) return;
+          // ソートはサーバー側で全件に対して行い済み
+          setTransactions(txResult.transactions);
+          setTotalPages(txResult.totalPages);
+          if (calResult) {
+            setCalendarData(calResult);
+            lastCalendarKey.current = calendarKey;
+          }
+          setLoadFailed(false);
+          // URL で件数より大きいページ番号を開くと空の一覧になるため，最後のページに寄せる (TX-7)
+          if (page > txResult.totalPages) {
+            setPage(Math.max(txResult.totalPages, 1));
+          }
+        } catch {
+          if (requestId !== requestIdRef.current) return;
+          // 前の月のデータを残すと，新しい年月の見出しの下に古い明細と合計が並ぶ (TX-9)
+          setTransactions([]);
+          setTotalPages(1);
+          setCalendarData({});
+          lastCalendarKey.current = null;
+          setLoadFailed(true);
+          toast.error("データの取得に失敗しました．");
+        } finally {
+          if (requestId === requestIdRef.current) setIsLoading(false);
+        }
+      });
+    },
+    [
+      activeMainAccountId,
+      activeSubAccountId,
+      calendarKey,
+      year,
+      month,
+      selectedDay,
+      page,
+      sortKey,
+      sortDir,
+    ],
+  );
 
-  /**
-   * 年，月，日，またはページが変更された際にデータを再取得する．
-   */
   useEffect(() => {
+    if (lastListKey.current === listKey) return;
+    lastListKey.current = listKey;
     fetchData();
-  }, [fetchData]);
-
-  // フィルター用オプションとカテゴリーはページ遷移で変わらないため，
-  // マウント時のみ取得する（fetchData 内で毎回取得するとページめくりごと
-  // に不要なリクエストが発生する）
-  useEffect(() => {
-    startTransition(async () => {
-      try {
-        const [options, cats] = await Promise.all([
-          getTransactionFilterOptions(),
-          getCategories(),
-        ]);
-        setFilterOptions(options);
-        setCategories(cats);
-      } catch {
-        toast.error("フィルターオプションの取得に失敗しました．");
-      }
-    });
-  }, []);
+  }, [fetchData, listKey]);
 
   useEffect(() => {
-    // 選択肢を取得する前に判定すると，URL から開いた絞り込みを取得前に解除してしまう (TX-7)
-    if (filterOptions.length === 0) return;
-    // URL に残った金融機関が削除済みだと，絞り込みの名前も明細も出ないので解除する
+    if (previousInitialData.current === initialData) return;
+    previousInitialData.current = initialData;
+    if (!initialData) return;
     if (
-      selectedMainAccountId !== "all" &&
-      !filterOptions.some(ma => ma.id === selectedMainAccountId)
+      year !== initialState.year ||
+      month !== initialState.month ||
+      selectedMainAccountId !== initialState.mainAccountId ||
+      selectedSubAccountId !== initialState.subAccountId
+    )
+      return;
+
+    if (initialData.calendar) {
+      setCalendarData(initialData.calendar);
+      lastCalendarKey.current = calendarKey;
+    }
+    if (
+      sortKey !== "date" ||
+      sortDir !== "desc" ||
+      page !== initialState.page ||
+      selectedDay !== initialState.day
     ) {
-      setSelectedMainAccountId("all");
-      setPage(1);
+      fetchData();
       return;
     }
-    if (selectedSubAccountId === "all") return;
-    const validSubAccountIds = new Set(availableSubAccounts.map(sa => sa.id));
-    if (!validSubAccountIds.has(selectedSubAccountId)) {
-      setSelectedSubAccountId("all");
-      setPage(1);
-    }
+    setTransactions(initialData.list.transactions);
+    setTotalPages(initialData.list.totalPages);
+    setLoadFailed(false);
   }, [
-    filterOptions,
+    initialData,
+    initialState,
+    year,
+    month,
     selectedMainAccountId,
-    availableSubAccounts,
     selectedSubAccountId,
+    calendarKey,
+    sortKey,
+    sortDir,
+    page,
+    selectedDay,
+    fetchData,
   ]);
+
+  useEffect(() => {
+    if (optionsFailed)
+      toast.error("フィルターオプションの取得に失敗しました．");
+  }, [optionsFailed]);
 
   // 表示状態を URL に残し，再読み込みや戻る操作で同じ表示を開き直せるようにする (TX-7)．
   // 状態を変える箇所が多いので，setter ごとではなく状態から組み立てる．
@@ -413,7 +446,7 @@ export function TransactionsContent({
    */
   const handleTransferDone = () => {
     pendingFocusTxIdRef.current = transferTargetTx?.id ?? null;
-    fetchData();
+    fetchData(true);
   };
 
   // 取り直しが終わったら，振替にした明細の取り消しボタンにフォーカスを移す．
@@ -457,21 +490,28 @@ export function TransactionsContent({
         {/* カレンダー表示エリア */}
         <Card className="relative gap-0">
           <CardHeader className="gap-0 pb-0 px-4">
-            <CardTitle className="flex items-center gap-2 text-base">
-              カレンダー
-              {selectedDay && (
-                <Badge variant="secondary" className="ml-2 text-xs">
-                  {month}/{selectedDay} の明細
-                </Badge>
-              )}
-            </CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                カレンダー
+                {selectedDay && (
+                  <Badge variant="secondary">
+                    {month}/{selectedDay} の明細
+                  </Badge>
+                )}
+              </CardTitle>
+              <Button asChild variant="link" size="sm" className="px-0">
+                <a href={`#${LIST_HEADING_ID}`}>明細一覧へ</a>
+              </Button>
+            </div>
             {/* カレンダーは振替を除いて集計するが，日付で絞り込んだ一覧には振替も並ぶ．
                 断りがないと日の金額と一覧が合わないように見える (TX-16) */}
-            <p className="text-xs text-zinc-400">振替を除いた日ごとの収支</p>
+            <p className="text-xs text-muted-foreground">
+              振替を除いた日ごとの収支
+            </p>
           </CardHeader>
           <CardContent className="relative p-4">
             {isLoading && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80">
                 <div role="status" className="flex flex-col items-center gap-2">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   <span className="text-sm text-muted-foreground">
@@ -504,7 +544,7 @@ export function TransactionsContent({
               id={LIST_HEADING_ID}
               // 振替設定の後にフォーカスを受けられるようにする (TX-18)
               tabIndex={-1}
-              className="flex items-center gap-2 text-base focus:outline-none"
+              className="flex scroll-mt-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 focus:outline-none"
             >
               明細一覧
             </CardTitle>
@@ -593,9 +633,9 @@ export function TransactionsContent({
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="relative p-0">
+          <CardContent className="@container relative p-0">
             {isLoading && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80">
                 <div role="status" className="flex flex-col items-center gap-2">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   <span className="text-sm text-muted-foreground">
@@ -606,18 +646,22 @@ export function TransactionsContent({
             )}
             {loadFailed && !isLoading ? (
               <div className="flex flex-col items-center justify-center gap-3 py-16">
-                <p className="text-sm text-red-400">
+                <p className="text-sm text-danger">
                   {year}年{month}月の明細を取得できませんでした．
                 </p>
-                <Button variant="outline" size="sm" onClick={fetchData}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fetchData(true)}
+                >
                   再試行する
                 </Button>
               </div>
             ) : transactions.length === 0 && !isLoading ? (
               // データがない場合の表示（読み込み中はオーバーレイで覆われるため表示しない）
               <div className="flex flex-col items-center justify-center py-16">
-                <List className="h-10 w-10 text-zinc-600" />
-                <p className="mt-3 text-sm text-zinc-400">
+                <List className="h-10 w-10 text-muted-foreground" />
+                <p className="mt-3 text-sm text-muted-foreground">
                   {selectedMainAccountId !== "all" ||
                   selectedSubAccountId !== "all" ||
                   selectedDay !== null
@@ -627,17 +671,40 @@ export function TransactionsContent({
               </div>
             ) : (
               <>
-                {/* モバイル用ビュー (カード形式) */}
-                <div className="md:hidden divide-y divide-zinc-800">
+                {/* 表の横幅が足りない場合は，明細を 1 件ずつ表示する． */}
+                <div className="divide-y @min-[800px]:hidden">
+                  <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                    <span className="text-xs text-muted-foreground">
+                      並び順
+                    </span>
+                    {(["date", "amount"] as const).map(key => (
+                      <Button
+                        key={key}
+                        type="button"
+                        variant={sortKey === key ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={sortKey === key}
+                        aria-label={`${key === "date" ? "日付" : "金額"}${sortKey === key ? `（${sortDir === "asc" ? "昇順" : "降順"}）` : ""}`}
+                        onClick={() => handleSort(key)}
+                      >
+                        {key === "date" ? "日付" : "金額"}
+                        <SortIcon
+                          columnKey={key}
+                          sortKey={sortKey}
+                          sortDir={sortDir}
+                        />
+                      </Button>
+                    ))}
+                  </div>
                   {transactions.map(tx => (
                     <div
                       key={tx.id}
-                      className={`p-3 ${tx.isTransfer ? "opacity-70" : ""} ${!tx.subCategoryId && !tx.isTransfer ? "!bg-amber-500/10" : ""}`}
+                      className={`p-3 ${tx.isTransfer ? "opacity-70" : ""} ${!tx.subCategoryId && !tx.isTransfer ? "!bg-warning/10" : ""}`}
                     >
                       <div className="flex justify-between items-start gap-2 min-w-0">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-xs text-zinc-400 shrink-0">
+                          <div className="flex items-start gap-2 mb-0.5">
+                            <span className="text-xs text-muted-foreground shrink-0">
                               {formatJSTDate(tx.date)
                                 .slice(5)
                                 .replace("-", "/")}
@@ -645,14 +712,13 @@ export function TransactionsContent({
                             {tx.isTransfer ? (
                               <Badge
                                 variant="secondary"
-                                className="text-[10px] px-1 py-0 h-4 bg-blue-500/10 text-blue-400 border-blue-500/30"
+                                className="text-xs px-1 py-0 h-4 bg-primary/10 text-primary border-primary/30"
                               >
                                 振替
                               </Badge>
                             ) : (
-                              // 長い摘要は truncate で切れるため，title で全文を見られるようにする (TX-13)
                               <span
-                                className="text-sm font-medium text-zinc-200 truncate"
+                                className="text-sm font-medium text-foreground wrap-anywhere"
                                 title={tx.desc}
                               >
                                 {tx.desc}
@@ -662,10 +728,10 @@ export function TransactionsContent({
                           {tx.isTransfer && tx.linkedAccount ? (
                             // 出金元と入金先を並べるだけでは向きが分からなかったため，入金先に矢印を添え，
                             // 読み上げ用にも振替元・振替先を示す (TX-14)
-                            <div className="flex flex-col gap-1 text-xs text-blue-400 mt-0.5">
-                              <div className="flex items-center gap-1.5 truncate">
+                            <div className="flex flex-col gap-1 text-xs text-primary mt-0.5">
+                              <div className="flex items-start gap-1.5 min-w-0">
                                 <span className="sr-only">振替元</span>
-                                <span className="truncate">
+                                <span className="wrap-anywhere">
                                   {tx.amount < 0
                                     ? `${tx.subAccount.mainAccount.label}（${tx.subAccount.currentName}）`
                                     : `${tx.linkedAccount.mainAccountLabel}（${tx.linkedAccount.subAccountName}）`}
@@ -685,7 +751,7 @@ export function TransactionsContent({
                               </div>
                             </div>
                           ) : (
-                            <div className="text-xs text-zinc-400 truncate">
+                            <div className="text-xs text-muted-foreground wrap-anywhere">
                               {tx.subAccount.mainAccount.label}（
                               {tx.subAccount.currentName}）
                             </div>
@@ -693,12 +759,12 @@ export function TransactionsContent({
                         </div>
                         <div className="flex flex-col items-end shrink-0 gap-1">
                           <div
-                            className={`font-mono font-bold text-base ${
+                            className={`tabular-nums font-semibold text-sm ${
                               tx.isTransfer
-                                ? "text-blue-400"
+                                ? "text-primary"
                                 : tx.amount >= 0
-                                  ? "text-emerald-400"
-                                  : "text-red-400"
+                                  ? "text-success"
+                                  : "text-danger"
                             }`}
                           >
                             {formatCurrency(tx.amount)}
@@ -712,7 +778,7 @@ export function TransactionsContent({
                             transactionId={tx.id}
                             transactionDesc={tx.desc}
                             className="h-9 w-9 pointer-coarse:size-11"
-                            onDone={fetchData}
+                            onDone={() => fetchData(true)}
                           />
                         </div>
                       )}
@@ -729,7 +795,7 @@ export function TransactionsContent({
                             }
                           >
                             <SelectTrigger
-                              className="h-9 w-[120px] text-xs"
+                              className="min-w-0 w-full text-sm sm:max-w-60"
                               aria-label={`${tx.desc}のカテゴリー`}
                             >
                               <SelectValue placeholder="未分類" />
@@ -756,7 +822,7 @@ export function TransactionsContent({
                             onClick={e =>
                               openTransferDialog(tx, e.currentTarget)
                             }
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 text-zinc-400 transition-colors hover:border-blue-500/50 hover:text-blue-400 pointer-coarse:size-11"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary pointer-coarse:size-11"
                             aria-label="振替設定"
                             title="振替設定"
                           >
@@ -769,7 +835,7 @@ export function TransactionsContent({
                 </div>
 
                 {/* デスクトップ用ビュー (テーブル形式) */}
-                <div className="hidden md:block overflow-x-auto">
+                <div className="hidden @min-[800px]:block">
                   <Table className="min-w-[800px]">
                     <TableHeader>
                       <TableRow>
@@ -787,7 +853,7 @@ export function TransactionsContent({
                             type="button"
                             onClick={() => handleSort("date")}
                             // mx-auto で中央に置くと，左寄せのセルと見出しがずれる (TX-17)
-                            className="flex cursor-pointer select-none items-center gap-1 hover:text-zinc-300 pointer-coarse:min-h-11"
+                            className="flex cursor-pointer select-none items-center gap-1 hover:text-secondary-foreground pointer-coarse:min-h-11"
                           >
                             日付
                             <SortIcon
@@ -817,7 +883,7 @@ export function TransactionsContent({
                             type="button"
                             onClick={() => handleSort("amount")}
                             // 右寄せのセルに揃えるため，ボタンごと右端に寄せる (TX-17)
-                            className="ml-auto flex cursor-pointer select-none items-center justify-end gap-1 hover:text-zinc-300 pointer-coarse:min-h-11"
+                            className="ml-auto flex cursor-pointer select-none items-center justify-end gap-1 hover:text-secondary-foreground pointer-coarse:min-h-11"
                           >
                             金額
                             <SortIcon
@@ -836,18 +902,18 @@ export function TransactionsContent({
                       {transactions.map(tx => (
                         <TableRow
                           key={tx.id}
-                          className={`${tx.isTransfer ? "opacity-60" : ""} ${!tx.subCategoryId && !tx.isTransfer ? "hover:!bg-amber-500/10 bg-amber-500/10" : ""}`}
+                          className={`${tx.isTransfer ? "opacity-60" : ""} ${!tx.subCategoryId && !tx.isTransfer ? "hover:!bg-warning/10 bg-warning/10" : ""}`}
                         >
-                          <TableCell className="whitespace-nowrap text-zinc-300">
+                          <TableCell className="whitespace-nowrap text-secondary-foreground">
                             {formatJSTDate(tx.date).slice(5).replace("-", "/")}
                           </TableCell>
-                          <TableCell className="text-zinc-400 text-sm">
+                          <TableCell className="text-muted-foreground text-sm">
                             {tx.isTransfer && tx.linkedAccount ? (
-                              <div className="flex flex-col gap-1 text-xs text-blue-400">
+                              <div className="flex flex-col gap-1 text-xs text-primary">
                                 <div className="flex items-center gap-1.5 truncate">
                                   <Badge
                                     variant="secondary"
-                                    className="text-[10px] px-1 py-0 h-4 bg-blue-500/10 text-blue-400 border-blue-500/30 shrink-0"
+                                    className="text-xs px-1 py-0 h-4 bg-primary/10 text-primary border-primary/30 shrink-0"
                                   >
                                     振替
                                   </Badge>
@@ -874,22 +940,22 @@ export function TransactionsContent({
                               </div>
                             ) : (
                               <>
-                                <span className="text-zinc-300">
+                                <span className="text-secondary-foreground">
                                   {tx.subAccount.mainAccount.label}
                                 </span>
                                 <br />
-                                <span className="text-zinc-400 text-xs">
+                                <span className="text-muted-foreground text-xs">
                                   {tx.subAccount.currentName}
                                 </span>
                               </>
                             )}
                           </TableCell>
                           <TableCell
-                            className="max-w-[300px] truncate text-zinc-200"
+                            className="max-w-[300px] truncate text-foreground"
                             title={tx.isTransfer ? undefined : tx.desc}
                           >
                             {tx.isTransfer ? (
-                              <span className="text-sm text-zinc-400 italic">
+                              <span className="text-sm text-muted-foreground italic">
                                 —
                               </span>
                             ) : (
@@ -897,12 +963,12 @@ export function TransactionsContent({
                             )}
                           </TableCell>
                           <TableCell
-                            className={`text-right font-mono font-bold ${
+                            className={`text-right tabular-nums font-bold ${
                               tx.isTransfer
-                                ? "text-blue-400"
+                                ? "text-primary"
                                 : tx.amount >= 0
-                                  ? "text-emerald-400"
-                                  : "text-red-400"
+                                  ? "text-success"
+                                  : "text-danger"
                             }`}
                           >
                             {formatCurrency(tx.amount)}
@@ -915,10 +981,10 @@ export function TransactionsContent({
                                   transactionId={tx.id}
                                   transactionDesc={tx.desc}
                                   className="h-8 w-8 pointer-coarse:size-11"
-                                  onDone={fetchData}
+                                  onDone={() => fetchData(true)}
                                 />
                               ) : (
-                                <span className="text-sm text-zinc-400 italic">
+                                <span className="text-sm text-muted-foreground italic">
                                   —
                                 </span>
                               )
@@ -963,7 +1029,7 @@ export function TransactionsContent({
                                   onClick={e =>
                                     openTransferDialog(tx, e.currentTarget)
                                   }
-                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 text-zinc-400 transition-colors hover:border-blue-500/50 hover:text-blue-400 pointer-coarse:size-11"
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary pointer-coarse:size-11"
                                   aria-label="振替設定"
                                   title="振替設定"
                                 >
@@ -982,7 +1048,7 @@ export function TransactionsContent({
 
             {/* ページネーションコントロール */}
             {totalPages > 1 && (
-              <div className="py-4 border-t border-zinc-800">
+              <div className="py-4 border-t border-border">
                 <Pagination>
                   <PaginationContent>
                     <PaginationItem>
@@ -1002,7 +1068,7 @@ export function TransactionsContent({
                       />
                     </PaginationItem>
                     <PaginationItem>
-                      <span className="text-sm text-zinc-400 mx-2">
+                      <span className="text-sm text-muted-foreground mx-2">
                         {page} / {totalPages} ページ
                       </span>
                     </PaginationItem>

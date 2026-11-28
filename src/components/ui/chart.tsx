@@ -188,7 +188,7 @@ const ChartTooltipContent = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          "grid min-w-[8rem] items-start gap-2 rounded-lg border border-border/50 bg-background px-3 py-2 text-sm shadow-xl",
+          "grid min-w-[8rem] items-start gap-2 chart-tooltip text-sm",
           className,
         )}
       >
@@ -248,7 +248,7 @@ const ChartTooltipContent = React.forwardRef<
                         </span>
                       </div>
                       {item.value && (
-                        <span className="font-mono font-medium tabular-nums text-foreground">
+                        <span className="tabular-nums font-medium tabular-nums text-foreground">
                           {item.value.toLocaleString()}
                         </span>
                       )}

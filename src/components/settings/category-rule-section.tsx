@@ -89,32 +89,30 @@ export function CategoryRuleSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          ルール管理
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2">ルール管理</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end">
-          <div className="space-y-2 flex-1 w-full">
+      <CardContent className="@container space-y-4">
+        <div className="grid gap-4 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @lg:items-end">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="category-rule-keyword">キーワード</Label>
             <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-zinc-500" />
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 id="category-rule-keyword"
                 placeholder="明細の摘要に含まれる文字"
-                className="pl-8 text-sm"
+                className="pl-8"
                 value={ruleKeywords}
                 onChange={e => setRuleKeywords(e.target.value)}
               />
             </div>
           </div>
-          <div className="space-y-2 w-full sm:w-auto sm:flex-1 md:w-[250px] shrink-0">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="category-rule-subcategory">適用カテゴリー</Label>
             <Select
               value={ruleSubCategoryId}
               onValueChange={setRuleSubCategoryId}
             >
-              <SelectTrigger id="category-rule-subcategory">
+              <SelectTrigger id="category-rule-subcategory" className="w-full">
                 <SelectValue placeholder="カテゴリーを選択" />
               </SelectTrigger>
               <SelectContent>
@@ -136,20 +134,20 @@ export function CategoryRuleSection({
             disabled={
               !ruleKeywords.trim() || !ruleSubCategoryId || isAddingRule
             }
-            className="w-full md:w-auto"
+            className="w-full @lg:w-auto"
           >
             ルール追加
           </Button>
         </div>
 
-        <div className="rounded-md border border-zinc-800 overflow-hidden">
+        <div className="rounded-md border border-border overflow-hidden">
           {/* Mobile View */}
-          <div className="md:hidden divide-y divide-zinc-800">
+          <div className="divide-y @min-[600px]:hidden">
             {rules.map(rule => (
               <div key={rule.id} className="p-3 bg-card min-w-0">
                 <div className="flex justify-between items-start gap-3 min-w-0">
                   <div className="space-y-1.5 min-w-0 overflow-hidden flex-1">
-                    <div className="font-mono text-zinc-200 text-sm truncate">
+                    <div className="text-foreground text-sm wrap-anywhere">
                       {rule.keyword}
                     </div>
                     <Badge
@@ -165,7 +163,7 @@ export function CategoryRuleSection({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-zinc-400 hover:text-red-400 shrink-0"
+                        className="text-muted-foreground hover:text-danger shrink-0"
                         // 全行が同じ名前だと，読み上げでどのルールを消すボタンか区別できない (SET-13)
                         aria-label={`キーワード「${rule.keyword}」の自動分類ルールを削除`}
                       >
@@ -181,14 +179,14 @@ export function CategoryRuleSection({
               </div>
             ))}
             {rules.length === 0 && (
-              <div className="p-8 text-center text-sm text-zinc-400">
+              <div className="p-8 text-center text-sm text-muted-foreground">
                 ルールがありません
               </div>
             )}
           </div>
 
           {/* Desktop View */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden @min-[600px]:block">
             <Table className="min-w-[600px]">
               <TableHeader>
                 <TableRow>
@@ -206,7 +204,7 @@ export function CategoryRuleSection({
               <TableBody>
                 {rules.map(rule => (
                   <TableRow key={rule.id}>
-                    <TableCell className="font-mono text-zinc-300 truncate max-w-[200px]">
+                    <TableCell className="tabular-nums text-secondary-foreground truncate max-w-[200px]">
                       {rule.keyword}
                     </TableCell>
                     <TableCell>
@@ -221,7 +219,7 @@ export function CategoryRuleSection({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="text-zinc-400 hover:text-red-400"
+                            className="text-muted-foreground hover:text-danger"
                             aria-label={`キーワード「${rule.keyword}」の自動分類ルールを削除`}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -239,7 +237,7 @@ export function CategoryRuleSection({
                   <TableRow>
                     <TableCell
                       colSpan={3}
-                      className="h-24 text-center text-zinc-400"
+                      className="h-24 text-center text-muted-foreground"
                     >
                       ルールがありません
                     </TableCell>

@@ -30,6 +30,15 @@ function getRangeStart(range: UnifiedTimeRange, now: Dayjs): Dayjs | null {
   return now.subtract(1, "year");
 }
 
+/** 表示期間の開始日を，既存のクライアント側の期間選択と同じ JST 基準で返す． */
+export function getUnifiedTimeRangeStart(
+  range: UnifiedTimeRange,
+): string | null {
+  return (
+    getRangeStart(range, dayjs().tz("Asia/Tokyo"))?.format("YYYY-MM-DD") ?? null
+  );
+}
+
 export function isInUnifiedTimeRange(
   date: string | Date,
   range: UnifiedTimeRange,

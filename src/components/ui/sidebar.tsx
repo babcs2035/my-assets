@@ -2,9 +2,15 @@
 
 import { Slot } from "@radix-ui/react-slot";
 import { PanelLeft } from "lucide-react";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
@@ -13,7 +19,8 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-// --- Context ---
+// Tailwind の lg と同じ幅から，デスクトップ用のサイドバーを表示する．
+const DESKTOP_SIDEBAR_QUERY = "(min-width: 64rem)";
 
 type SidebarContext = {
   expanded: boolean;
@@ -33,10 +40,6 @@ export function useSidebar() {
   return context;
 }
 
-import { usePathname } from "next/navigation";
-
-// --- Provider ---
-
 export function SidebarProvider({
   children,
   className,
@@ -50,20 +53,15 @@ export function SidebarProvider({
   const [openMobile, setOpenMobile] = React.useState(false);
   const _pathname = usePathname();
 
-  // Mobile detection logic
   React.useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.matchMedia("(max-width: 768px)").matches);
+    const desktop = window.matchMedia(DESKTOP_SIDEBAR_QUERY);
+    const updateLayout = (): void => {
+      setIsMobile(!desktop.matches);
+      if (desktop.matches) setOpenMobile(false);
     };
-    // Initial check
-    checkMobile();
-
-    // Listener
-    const mediaQuery = window.matchMedia("(max-width: 768px)");
-    const handleChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    updateLayout();
+    desktop.addEventListener("change", updateLayout);
+    return () => desktop.removeEventListener("change", updateLayout);
   }, []);
 
   // Auto-close mobile sidebar on pathname change
@@ -89,7 +87,7 @@ export function SidebarProvider({
       <TooltipProvider delayDuration={0}>
         <div
           className={cn(
-            "group/sidebar-wrapper flex min-h-svh w-full text-zinc-950 dark:text-zinc-50",
+            "group/sidebar-wrapper flex min-h-svh w-full text-foreground",
             className,
           )}
         >
@@ -120,9 +118,12 @@ export function Sidebar({
             ステータスバー・ノッチ・ホームインジケーターの分を自分で空ける */}
         <SheetContent
           side="left"
-          className="w-[calc(280px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] bg-zinc-950 text-zinc-50 border-r border-zinc-800"
+          className="w-[min(90vw,calc(var(--sidebar-width-mobile)+env(safe-area-inset-left)))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] bg-sidebar text-sidebar-foreground border-r border-sidebar-border"
         >
           <SheetTitle className="sr-only">メニュー</SheetTitle>
+          <SheetDescription className="sr-only">
+            表示する画面を選ぶ
+          </SheetDescription>
           <div className="flex h-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
@@ -134,10 +135,11 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "group sticky top-0 z-30 hidden h-svh flex-col border-r border-zinc-800 bg-zinc-950 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-zinc-50 transition-[width] duration-300 ease-in-out md:flex",
-        expanded ? "w-48" : "w-[60px]", // 192px vs 60px
+        "group sticky top-0 z-30 hidden h-svh flex-col border-r border-sidebar-border bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sidebar-foreground lg:flex",
+        expanded ? "w-(--sidebar-width)" : "w-(--sidebar-width-icon)",
         className,
       )}
+      data-collapsible={expanded ? undefined : collapsible}
       {...props}
     >
       {children}
@@ -237,8 +239,9 @@ export function SidebarMenuButton({
     <Comp
       data-active={isActive}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md p-2 text-sm font-medium transition-colors hover:bg-zinc-800 hover:text-zinc-50 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        isActive && "bg-zinc-800 text-zinc-50 font-semibold",
+        "flex w-full items-center gap-2 min-h-10 rounded-md p-2 text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:min-h-11 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+        isActive &&
+          "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
         // Collapsed state: Center items, Hide text spans
         !expanded && !isMobile && "justify-center px-2",
         !expanded && !isMobile && "[&_span]:hidden",
@@ -265,7 +268,7 @@ export function SidebarMenuButton({
         <TooltipContent
           side="right"
           align="center"
-          className="hidden md:block bg-zinc-900 text-zinc-50 border-zinc-800"
+          className="hidden lg:block bg-card text-foreground border-border"
         >
           {tooltipContent}
         </TooltipContent>
@@ -286,7 +289,7 @@ export function SidebarRail({
     <button
       onClick={toggleExpanded}
       className={cn(
-        "absolute -right-3 top-1/2 z-40 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-400 shadow-sm hover:bg-zinc-800 hover:text-zinc-50 transition-all duration-200 md:flex hidden",
+        "absolute -right-3 top-1/2 z-40 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-sidebar-border bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent transition-colors lg:flex hidden",
         className,
       )}
       aria-label={expanded ? "サイドバーを折りたたむ" : "サイドバーを展開する"}
@@ -313,7 +316,7 @@ export function SidebarTrigger({
     <Button
       variant="ghost"
       size="icon"
-      className={cn("md:hidden", className)}
+      className={cn("lg:hidden", className)}
       onClick={e => {
         setOpenMobile(true);
         onClick?.(e);
@@ -334,7 +337,7 @@ export function SidebarInset({
   return (
     <main
       className={cn(
-        "flex min-h-svh flex-1 flex-col bg-background transition-all duration-300 ease-in-out w-full min-w-0",
+        "flex min-h-svh flex-1 flex-col bg-background w-full min-w-0",
         className,
       )}
       {...props}
@@ -360,7 +363,12 @@ export function SidebarGroupLabel({
   const { expanded } = useSidebar();
   if (!expanded) return null;
   return (
-    <div className={cn("px-2 text-xs font-medium text-zinc-400", className)}>
+    <div
+      className={cn(
+        "px-2 text-xs font-medium text-muted-foreground",
+        className,
+      )}
+    >
       {children}
     </div>
   );

@@ -578,7 +578,7 @@ export function CategorySection({
             onDragStart={e => handleMainDragStart(e, type, index)}
             onDragOver={e => handleMainDragOver(e, type, index)}
             onDragEnd={handleMainDragEnd}
-            className={`flex w-full items-center justify-between rounded-md px-2 py-2 hover:bg-zinc-800/50 cursor-grab active:cursor-grabbing transition-opacity ${
+            className={`flex w-full items-center justify-between rounded-md px-2 py-2 hover:bg-muted/50 cursor-grab active:cursor-grabbing transition-opacity ${
               draggedMainType === type && draggedMainIndex === index
                 ? "opacity-50 scale-[0.98]"
                 : ""
@@ -586,7 +586,7 @@ export function CategorySection({
           >
             <div className="flex flex-1 items-center gap-2 min-w-0 mr-2">
               {/* ドラッグハンドル（HTML5 DnD はタッチ非対応のためモバイルでは非表示） */}
-              <GripVertical className="hidden h-4 w-4 shrink-0 text-zinc-400 md:block" />
+              <GripVertical className="hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
               <CollapsibleTrigger asChild>
                 <Button
                   variant="ghost"
@@ -594,11 +594,11 @@ export function CategorySection({
                   className="h-auto p-0 hover:bg-transparent min-w-0"
                 >
                   {expandedCategories.has(mc.id) ? (
-                    <ChevronDown className="mr-2 h-3.5 w-3.5 text-zinc-500 shrink-0" />
+                    <ChevronDown className="mr-2 h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   ) : (
-                    <ChevronRight className="mr-2 h-3.5 w-3.5 text-zinc-500 shrink-0" />
+                    <ChevronRight className="mr-2 h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   )}
-                  <span className="text-sm font-medium text-zinc-200 truncate">
+                  <span className="text-sm font-medium text-foreground truncate">
                     {mc.name}
                   </span>
                 </Button>
@@ -611,7 +611,7 @@ export function CategorySection({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-zinc-400"
+                className="text-muted-foreground"
                 onClick={() => moveMainCategory(type, index, -1)}
                 disabled={isReordering || index === 0}
                 aria-label={`カテゴリー「${mc.name}」を上へ移動`}
@@ -621,7 +621,7 @@ export function CategorySection({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-zinc-400"
+                className="text-muted-foreground"
                 onClick={() => moveMainCategory(type, index, 1)}
                 disabled={isReordering || index === cats.length - 1}
                 aria-label={`カテゴリー「${mc.name}」を下へ移動`}
@@ -638,7 +638,7 @@ export function CategorySection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-zinc-400 hover:text-blue-400"
+                    className="h-8 w-8 text-muted-foreground hover:text-primary"
                     aria-label={`カテゴリー「${mc.name}」を編集`}
                     onClick={() =>
                       setEditingMainCategory({ id: mc.id, name: mc.name })
@@ -692,7 +692,7 @@ export function CategorySection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-zinc-400 hover:text-red-400"
+                    className="h-8 w-8 text-muted-foreground hover:text-danger"
                     aria-label={`カテゴリー「${mc.name}」を削除`}
                     onClick={e => e.stopPropagation()}
                   >
@@ -710,7 +710,7 @@ export function CategorySection({
             </div>
           </div>
           <CollapsibleContent>
-            <div className="ml-6 space-y-0.5 border-l border-zinc-800 pl-3">
+            <div className="ml-6 space-y-0.5 border-l border-border pl-3">
               {mc.subCategories.map((sc, scIndex) => (
                 // biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop requires these handlers
                 <div
@@ -719,7 +719,7 @@ export function CategorySection({
                   onDragStart={e => handleSubDragStart(e, mc.id, scIndex)}
                   onDragOver={e => handleSubDragOver(e, type, mc.id, scIndex)}
                   onDragEnd={() => handleSubDragEnd(type)}
-                  className={`flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-zinc-800/30 cursor-grab active:cursor-grabbing transition-opacity ${
+                  className={`flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/30 cursor-grab active:cursor-grabbing transition-opacity ${
                     draggedSubContext?.mainCategoryId === mc.id &&
                     draggedSubContext?.index === scIndex
                       ? "opacity-50 scale-[0.98]"
@@ -727,11 +727,11 @@ export function CategorySection({
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                    <GripVertical className="hidden h-3 w-3 shrink-0 text-zinc-400 md:block" />
-                    <span className="text-sm text-zinc-300 truncate">
+                    <GripVertical className="hidden h-3 w-3 shrink-0 text-muted-foreground md:block" />
+                    <span className="text-sm text-secondary-foreground truncate">
                       {sc.name}
                     </span>
-                    <span className="text-xs text-zinc-400 shrink-0">
+                    <span className="text-xs text-muted-foreground shrink-0">
                       ({sc._count.transactions} 明細, {sc._count.rules} ルール)
                     </span>
                   </div>
@@ -739,7 +739,7 @@ export function CategorySection({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="text-zinc-400"
+                      className="text-muted-foreground"
                       onClick={() => moveSubCategory(type, mc, scIndex, -1)}
                       disabled={isReordering || scIndex === 0}
                       aria-label={`サブカテゴリー「${sc.name}」を上へ移動`}
@@ -749,7 +749,7 @@ export function CategorySection({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="text-zinc-400"
+                      className="text-muted-foreground"
                       onClick={() => moveSubCategory(type, mc, scIndex, 1)}
                       disabled={
                         isReordering || scIndex === mc.subCategories.length - 1
@@ -768,7 +768,7 @@ export function CategorySection({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-zinc-400 hover:text-blue-400"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
                           aria-label={`サブカテゴリー「${sc.name}」を編集`}
                           onClick={() =>
                             setEditingSubCategory({ id: sc.id, name: sc.name })
@@ -823,7 +823,7 @@ export function CategorySection({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-zinc-400 hover:text-red-400"
+                          className="h-8 w-8 text-muted-foreground hover:text-danger"
                           aria-label={`サブカテゴリー「${sc.name}」を削除`}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -842,7 +842,7 @@ export function CategorySection({
         </Collapsible>
       ))}
       {cats.length === 0 && (
-        <div className="py-4 text-center text-sm text-zinc-400">
+        <div className="py-4 text-center text-sm text-muted-foreground">
           カテゴリーがありません
         </div>
       )}
@@ -852,18 +852,18 @@ export function CategorySection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           カテゴリー管理
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="@container space-y-4">
         {/* Export/Import Buttons（モバイルでは折り返して水平オーバーフローを防ぐ） */}
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportCategories}
-            className="text-zinc-400 hover:text-zinc-200"
+            className="text-muted-foreground hover:text-foreground"
           >
             <Download className="mr-2 h-3.5 w-3.5" />
             カテゴリーをエクスポート
@@ -875,7 +875,7 @@ export function CategorySection({
               document.getElementById("category-import-input")?.click()
             }
             disabled={isImporting}
-            className="text-zinc-400 hover:text-zinc-200"
+            className="text-muted-foreground hover:text-foreground"
           >
             <Upload className="mr-2 h-3.5 w-3.5" />
             {isImporting ? "インポート中..." : "カテゴリーをインポート"}
@@ -918,7 +918,7 @@ export function CategorySection({
                       void handleImportCategories(pendingImportFile);
                     }
                   }}
-                  className="bg-red-600"
+                  className="bg-destructive"
                 >
                   インポートする
                 </AlertDialogAction>
@@ -927,7 +927,7 @@ export function CategorySection({
           </AlertDialog>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 md:gap-4">
+        <div className="grid gap-6 @2xl:grid-cols-2 @2xl:gap-4">
           <div className="space-y-2">
             <Label htmlFor="new-main-category-name">メインカテゴリー追加</Label>
             <div className="flex gap-2 w-full">
@@ -951,7 +951,7 @@ export function CategorySection({
                 placeholder="食費，日用品など"
                 value={newCategoryName}
                 onChange={e => setNewCategoryName(e.target.value)}
-                className="flex-1 min-w-0 text-sm"
+                className="flex-1 min-w-0"
               />
               <Button
                 onClick={handleAddMainCategory}
@@ -1016,18 +1016,16 @@ export function CategorySection({
 
         {/* 支出カテゴリー */}
         <div className="space-y-2">
-          <h3 className="text-sm font-medium text-red-400">支出カテゴリー</h3>
-          <div className="rounded-md border border-zinc-800 p-2">
+          <h3 className="type-subheading text-danger">支出カテゴリー</h3>
+          <div className="rounded-md border border-border p-2">
             {renderCategoryList(expenseCategories, "EXPENSE")}
           </div>
         </div>
 
         {/* 収入カテゴリー */}
         <div className="space-y-2">
-          <h3 className="text-sm font-medium text-emerald-400">
-            収入カテゴリー
-          </h3>
-          <div className="rounded-md border border-zinc-800 p-2">
+          <h3 className="type-subheading text-success">収入カテゴリー</h3>
+          <div className="rounded-md border border-border p-2">
             {renderCategoryList(incomeCategories, "INCOME")}
           </div>
         </div>

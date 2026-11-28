@@ -1,7 +1,11 @@
 "use server";
 
-import type { AssetType } from "@prisma/client";
-import { forwardFillByDate, listDateKeysBetween } from "@/lib/daily-series";
+import { type AssetType, Prisma } from "@prisma/client";
+import {
+  getUnifiedTimeRangeStart,
+  type UnifiedTimeRange,
+} from "@/lib/chart-time-range";
+import { listDateKeysBetween } from "@/lib/daily-series";
 import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import {
@@ -133,14 +137,16 @@ export async function getDashboardKPI() {
  * 指定された日数分の資産推移データを取得する関数である．
  * balanceHistory テーブルから直接残高履歴を取得する（MoneyForward の履歴ページから取得済み）．
  */
-export async function getAssetHistory(days?: number) {
+export async function getAssetHistory(days?: number, startDateKey?: string) {
   logger.info("Fetching asset history from balanceHistory...");
 
   // 残高履歴は JST 08:00（前日 23:00Z）で保存される．期間の起点は todayJST()（JST 00:00）から
   // UTC getter/setter で日単位にずらし，日ごとの集計は formatJSTDate で JST の日付に寄せる（TZ 非依存）
   const today = todayJST();
   let since = new Date(today);
-  if (days) {
+  if (startDateKey) {
+    since = new Date(`${startDateKey}T00:00:00+09:00`);
+  } else if (days) {
     since.setUTCDate(since.getUTCDate() - days);
   } else {
     const oldestHistory = await prisma.balanceHistory.findFirst({
@@ -156,32 +162,32 @@ export async function getAssetHistory(days?: number) {
     }
   }
 
-  const subAccounts = await prisma.subAccount.findMany({
-    where: { isHidden: false },
-    select: {
-      id: true,
-      assetType: true,
-      balance: true,
-    },
-  });
-
-  const assetTypeMap = new Map<string, AssetType>();
-  for (const sa of subAccounts) {
-    assetTypeMap.set(sa.id, sa.assetType);
-  }
-
-  const histories = await prisma.balanceHistory.findMany({
-    where: {
-      subAccount: { isHidden: false },
-      date: { gte: since },
-    },
-    select: {
-      subAccountId: true,
-      date: true,
-      balance: true,
-    },
-    orderBy: { date: "asc" },
-  });
+  const [subAccounts, histories, previous] = await Promise.all([
+    prisma.subAccount.findMany({
+      where: { isHidden: false },
+      select: { id: true, assetType: true, balance: true },
+    }),
+    prisma.balanceHistory.findMany({
+      where: { subAccount: { isHidden: false }, date: { gte: since } },
+      select: { subAccountId: true, date: true, balance: true },
+      orderBy: { date: "asc" },
+    }),
+    startDateKey
+      ? prisma.$queryRaw<
+          Array<{ subAccountId: string; date: Date; balance: number }>
+        >(Prisma.sql`
+      SELECT sa.id AS "subAccountId", prior.date, prior.balance
+      FROM "SubAccount" sa
+      CROSS JOIN LATERAL (
+        SELECT date, balance FROM "BalanceHistory"
+        WHERE "subAccountId" = sa.id AND date < ${since.toISOString()}::timestamp
+        ORDER BY date DESC LIMIT 1
+      ) prior
+      WHERE NOT sa."isHidden"
+    `)
+      : [],
+  ]);
+  const assetTypeMap = new Map(subAccounts.map(sa => [sa.id, sa.assetType]));
 
   const createEmptyTotals = (): Record<AssetType, number> => ({
     CASH: 0,
@@ -191,28 +197,38 @@ export async function getAssetHistory(days?: number) {
     LIABILITY: 0,
   });
 
-  // 口座ごとに直前の残高で埋めてから合計する (DASH-3)．記録のある日だけを集計すると，
-  // どの口座にも記録がない日は X 軸から抜け，一部の口座だけ欠けた日はその口座が 0 として
-  // 合計されて総額が落ち込むため
+  // 日ごとに残高の差分を合計へ反映し，記録のない口座は前回値を引き継ぐ．
   const todayKey = formatJSTDate(today);
-  const points = histories.map(h => ({
-    seriesKey: h.subAccountId,
-    dateKey: formatJSTDate(h.date),
-    value: h.balance,
+  const startKey =
+    startDateKey && previous.length
+      ? startDateKey
+      : histories.length
+        ? formatJSTDate(histories[0].date)
+        : todayKey;
+  const points = histories.map(history => ({
+    ...history,
+    dateKey: formatJSTDate(history.date),
   }));
-  const startKey = points[0]?.dateKey ?? todayKey;
-  const filledDays = forwardFillByDate(
-    points,
-    listDateKeysBetween(startKey, todayKey),
-  );
+  const totals = createEmptyTotals();
+  const latestByAccount = new Map<string, number>();
+  for (const row of previous) {
+    latestByAccount.set(row.subAccountId, row.balance);
+    totals[assetTypeMap.get(row.subAccountId) ?? "CASH"] += row.balance;
+  }
 
   const grouped: Record<string, Record<AssetType, number>> = {};
-  for (const { dateKey, values } of filledDays) {
-    const totals = createEmptyTotals();
-    for (const [subAccountId, balance] of values) {
-      totals[assetTypeMap.get(subAccountId) ?? "CASH"] += balance;
+  let pointIndex = 0;
+  for (const dateKey of listDateKeysBetween(startKey, todayKey)) {
+    while (
+      pointIndex < points.length &&
+      points[pointIndex].dateKey <= dateKey
+    ) {
+      const { subAccountId, balance } = points[pointIndex++];
+      const assetType = assetTypeMap.get(subAccountId) ?? "CASH";
+      totals[assetType] += balance - (latestByAccount.get(subAccountId) ?? 0);
+      latestByAccount.set(subAccountId, balance);
     }
-    grouped[dateKey] = totals;
+    grouped[dateKey] = { ...totals };
   }
 
   // 今日はその日の同期の前でも最新の値を出すため，口座の現在の残高で上書きする
@@ -242,6 +258,40 @@ export async function getAssetHistory(days?: number) {
     POINT: number;
     LIABILITY: number;
   }>;
+}
+
+/** 選択した表示期間だけを読み込む． */
+export async function getDashboardChartData(
+  range: UnifiedTimeRange,
+): Promise<Awaited<ReturnType<typeof getAssetHistory>>> {
+  return getAssetHistory(
+    undefined,
+    getUnifiedTimeRangeStart(range) ?? undefined,
+  );
+}
+
+/** 資産構成表で比較する日について，その日までに記録した残高を取得する． */
+export async function getDashboardComparisons(
+  dates: string[],
+): Promise<Array<{ date: string; assetType: AssetType; balance: number }>> {
+  if (!dates.length) return [];
+  const keys = Prisma.join(dates.map(date => Prisma.sql`(${date}::date)`));
+  const rows = await prisma.$queryRaw<
+    Array<{ date: string; assetType: AssetType; balance: bigint }>
+  >(Prisma.sql`
+    SELECT comparisons.day::text AS date, sa."assetType", SUM(prior.balance) AS balance
+    FROM (VALUES ${keys}) comparisons(day)
+    CROSS JOIN "SubAccount" sa
+    CROSS JOIN LATERAL (
+      SELECT balance FROM "BalanceHistory"
+      WHERE "subAccountId" = sa.id
+        AND date < (comparisons.day + 1)::timestamp - interval '9 hours'
+      ORDER BY date DESC LIMIT 1
+    ) prior
+    WHERE NOT sa."isHidden"
+    GROUP BY comparisons.day, sa."assetType"
+  `);
+  return rows.map(row => ({ ...row, balance: Number(row.balance) }));
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   revalidateSettingsPage,
   revalidateTransactionsPage,
 } from "@/lib/revalidate";
+import { getTransactionTotals } from "@/lib/transaction-totals";
 import { formatJSTDate, toUtcDateOnly } from "@/lib/utils";
 import {
   type TransactionCategoryUpdateInput,
@@ -106,15 +107,20 @@ export async function getTransactions(params: {
   const [transactions, total] = await Promise.all([
     prisma.transaction.findMany({
       where: dedupedWhere,
-      include: {
+      select: {
+        id: true,
+        date: true,
+        amount: true,
+        desc: true,
+        subCategoryId: true,
+        isTransfer: true,
+        transferId: true,
+        linkedTransId: true,
         subAccount: {
-          include: {
-            mainAccount: true,
-          },
-        },
-        subCategory: {
-          include: {
-            mainCategory: true,
+          select: {
+            id: true,
+            currentName: true,
+            mainAccount: { select: { label: true } },
           },
         },
       },
@@ -199,39 +205,10 @@ export async function getMonthlyCalendarData(
   const nextMonth = month === 12 ? 1 : month + 1;
   const end = toUtcDateOnly(nextYear, nextMonth, 1);
 
-  const transactions = await prisma.transaction.findMany({
-    where: {
-      date: { gte: start, lt: end },
-      isTransfer: false,
-      subAccount: {
-        isHidden: false,
-        ...(filters?.mainAccountId
-          ? { mainAccountId: filters.mainAccountId }
-          : {}),
-      },
-      ...(filters?.subAccountId ? { subAccountId: filters.subAccountId } : {}),
-    },
-    select: {
-      date: true,
-      amount: true,
-    },
-  });
-
-  const dailyData: Record<string, { income: number; expense: number }> = {};
-  for (const t of transactions) {
-    const key = formatJSTDate(t.date);
-
-    if (!dailyData[key]) {
-      dailyData[key] = { income: 0, expense: 0 };
-    }
-    if (t.amount > 0) {
-      dailyData[key].income += t.amount;
-    } else {
-      dailyData[key].expense += Math.abs(t.amount);
-    }
-  }
-
-  return dailyData;
+  const totals = await getTransactionTotals("day", { start, end, ...filters });
+  return Object.fromEntries(
+    totals.map(({ period, income, expense }) => [period, { income, expense }]),
+  );
 }
 
 /**
@@ -715,4 +692,22 @@ export async function applyAllTransferRules() {
   );
   revalidateTransactionsPage();
   return { pairsMarked, pairsSkipped };
+} /** 明細を取得し，月または口座の切替時だけカレンダーも取得する． */
+export async function getTransactionPageData(
+  params: Parameters<typeof getTransactions>[0] & {
+    year: number;
+    month: number;
+  },
+  includeCalendar: boolean,
+): Promise<{
+  list: Awaited<ReturnType<typeof getTransactions>>;
+  calendar: Awaited<ReturnType<typeof getMonthlyCalendarData>> | undefined;
+}> {
+  const [list, calendar] = await Promise.all([
+    getTransactions(params),
+    includeCalendar
+      ? getMonthlyCalendarData(params.year, params.month, params)
+      : undefined,
+  ]);
+  return { list, calendar };
 }

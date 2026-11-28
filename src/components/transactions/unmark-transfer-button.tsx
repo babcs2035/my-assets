@@ -57,7 +57,7 @@ export function UnmarkTransferButton({
           type="button"
           disabled={isPending}
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 text-zinc-400 transition-colors hover:border-blue-500/50 hover:text-blue-400 disabled:opacity-50",
+            "flex shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50",
             className,
           )}
           aria-label="振替を取り消す"

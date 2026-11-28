@@ -67,27 +67,20 @@ export function AccountSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          保有口座管理
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2">保有口座管理</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="@container space-y-6">
         {/* Account Creation Form */}
-        <div className="rounded-md border border-zinc-800 bg-zinc-900/20 p-4 space-y-3">
-          <h3 className="text-sm font-medium text-zinc-400">口座の追加</h3>
-          <div className="flex flex-wrap gap-3">
-            <div className="flex-1 min-w-[160px]">
-              <Label
-                htmlFor="new-account-provider"
-                className="text-xs text-zinc-400"
-              >
-                プロバイダー
-              </Label>
+        <div className="rounded-md border border-border bg-muted p-4 space-y-3">
+          <h3 className="type-subheading">口座の追加</h3>
+          <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @lg:items-end">
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="new-account-provider">プロバイダー</Label>
               <Select
                 value={newAccountProviderId}
                 onValueChange={setNewAccountProviderId}
               >
-                <SelectTrigger id="new-account-provider" className="h-8">
+                <SelectTrigger id="new-account-provider" className="w-full">
                   <SelectValue placeholder="プロバイダーを選択" />
                 </SelectTrigger>
                 <SelectContent>
@@ -99,24 +92,18 @@ export function AccountSection({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1 min-w-[160px]">
-              <Label
-                htmlFor="new-account-label"
-                className="text-xs text-zinc-400"
-              >
-                金融機関名
-              </Label>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="new-account-label">金融機関名</Label>
               <Input
                 id="new-account-label"
                 placeholder="例: 住信SBIネット銀行"
                 value={newAccountLabel}
                 onChange={e => setNewAccountLabel(e.target.value)}
-                className="h-8"
               />
             </div>
             <div className="flex items-end">
               <Button
-                size="sm"
+                className="w-full @lg:w-auto"
                 onClick={async () => {
                   // trim しないと空白のみが zod min(1) を通過し，空白名の口座が作成される
                   const label = newAccountLabel.trim();
@@ -151,7 +138,7 @@ export function AccountSection({
 
         {/* Account List by Provider */}
         <div className="space-y-4">
-          <h3 className="text-sm font-medium text-zinc-400">口座一覧</h3>
+          <h3 className="type-subheading">口座一覧</h3>
           {providers.map(provider => {
             const providerAccounts = accounts.filter(
               a => a.providerId === provider.id,
@@ -159,16 +146,16 @@ export function AccountSection({
             return (
               <div
                 key={provider.id}
-                className="rounded-md border border-zinc-800 bg-zinc-900/20"
+                className="rounded-md border border-border bg-muted"
               >
-                <div className="flex items-center justify-between p-3 bg-zinc-900/50 border-b border-zinc-800 min-w-0">
+                <div className="flex items-center justify-between p-3 bg-muted border-b border-border min-w-0">
                   <div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
-                    <span className="font-semibold text-sm text-zinc-200 truncate">
+                    <span className="font-semibold text-sm text-foreground truncate">
                       {provider.name}
                     </span>
                     <Badge
                       variant="outline"
-                      className="text-xs h-5 px-1.5 text-zinc-400 border-zinc-700 shrink-0"
+                      className="text-xs h-5 px-1.5 text-muted-foreground border-border shrink-0"
                     >
                       {getProviderTypeLabel(provider.type)}
                     </Badge>
@@ -178,15 +165,15 @@ export function AccountSection({
                   </Badge>
                 </div>
 
-                <div className="p-0 border-t border-zinc-800">
+                <div className="p-0 border-t border-border">
                   {providerAccounts.length > 0 ? (
                     <>
                       {/* Mobile View */}
-                      <div className="md:hidden divide-y divide-zinc-800">
+                      <div className="divide-y @min-[500px]:hidden">
                         {providerAccounts.map(ac => (
                           <div key={ac.id} className="p-4 min-w-0">
                             <div className="flex justify-between items-start gap-2 mb-2 min-w-0">
-                              <div className="font-medium text-sm text-zinc-200 truncate flex-1">
+                              <div className="font-medium text-sm text-foreground truncate flex-1">
                                 {ac.label}
                               </div>
                               <div className="flex items-center gap-1 shrink-0">
@@ -227,7 +214,7 @@ export function AccountSection({
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8 text-zinc-400 hover:text-red-400"
+                                      className="h-8 w-8 text-muted-foreground hover:text-danger"
                                       aria-label={`口座「${ac.label}」を削除`}
                                     >
                                       <Trash2 className="h-4 w-4" />
@@ -247,7 +234,7 @@ export function AccountSection({
                                 <Badge
                                   key={sub.id}
                                   variant="secondary"
-                                  className="text-[10px] max-w-[120px] truncate px-1.5 py-0"
+                                  className="text-xs max-w-[120px] truncate px-1.5 py-0"
                                   style={{
                                     background: `${assetTypeColor(sub.assetType)}20`,
                                     borderColor: assetTypeColor(sub.assetType),
@@ -263,10 +250,10 @@ export function AccountSection({
                       </div>
 
                       {/* Desktop View */}
-                      <div className="hidden md:block overflow-x-auto">
+                      <div className="hidden @min-[500px]:block">
                         <Table className="min-w-[500px]">
                           <TableHeader>
-                            <TableRow className="hover:bg-transparent border-zinc-800">
+                            <TableRow className="hover:bg-transparent border-border">
                               <TableHead className="h-8 text-xs whitespace-nowrap">
                                 金融機関
                               </TableHead>
@@ -282,18 +269,18 @@ export function AccountSection({
                             {providerAccounts.map(ac => (
                               <TableRow
                                 key={ac.id}
-                                className="border-0 hover:bg-zinc-800/30"
+                                className="border-0 hover:bg-muted/30"
                               >
                                 <TableCell className="py-2 text-sm whitespace-nowrap">
                                   {ac.label}
                                 </TableCell>
-                                <TableCell className="py-2 text-sm text-zinc-400">
+                                <TableCell className="py-2 text-sm text-muted-foreground">
                                   <div className="flex flex-wrap gap-1.5">
                                     {ac.subAccounts.map(sub => (
                                       <Badge
                                         key={sub.id}
                                         variant="secondary"
-                                        className="text-[10px] max-w-[140px] truncate px-1.5 py-0"
+                                        className="text-xs max-w-[140px] truncate px-1.5 py-0"
                                         style={{
                                           background: `${assetTypeColor(sub.assetType)}20`,
                                           borderColor: assetTypeColor(
@@ -346,7 +333,7 @@ export function AccountSection({
                                         <Button
                                           variant="ghost"
                                           size="icon"
-                                          className="h-8 w-8 text-zinc-400 hover:text-red-400"
+                                          className="h-8 w-8 text-muted-foreground hover:text-danger"
                                           aria-label={`口座「${ac.label}」を削除`}
                                         >
                                           <Trash2 className="h-3.5 w-3.5" />
@@ -368,7 +355,7 @@ export function AccountSection({
                       </div>
                     </>
                   ) : (
-                    <div className="py-8 text-center text-xs text-zinc-400">
+                    <div className="py-8 text-center text-xs text-muted-foreground">
                       このサービスに関連付けられた口座はありません
                     </div>
                   )}
@@ -377,7 +364,7 @@ export function AccountSection({
             );
           })}
           {providers.length === 0 && (
-            <div className="text-center text-zinc-400 py-4">
+            <div className="text-center text-muted-foreground py-4">
               プロバイダーがありません
             </div>
           )}

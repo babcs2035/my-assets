@@ -93,7 +93,7 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
   return (
     <div className="relative grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {isPending && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm pointer-events-none">
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80 pointer-events-none">
           <div role="status" className="flex flex-col items-center gap-2">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <span className="text-sm text-muted-foreground">読み込み中...</span>
@@ -118,17 +118,14 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
               isPending ? "opacity-50" : ""
             } ${draggedIndex === idx ? "opacity-50 scale-[0.98]" : ""}`}
           >
-            <Card
-              className="kpi-card cursor-grab active:cursor-grabbing gap-0"
-              style={{ animationDelay: `${idx * 50}ms` }}
-            >
+            <Card className="cursor-grab active:cursor-grabbing gap-0">
               <CardHeader className="gap-0 py-2">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     {/* ドラッグハンドル（HTML5 DnD はタッチ非対応のためモバイルでは非表示） */}
-                    <GripVertical className="hidden h-4 w-4 text-zinc-400 shrink-0 md:block" />
+                    <GripVertical className="hidden h-4 w-4 text-muted-foreground shrink-0 md:block" />
                     <div className="min-w-0">
-                      <CardTitle className="text-base truncate">
+                      <CardTitle className="wrap-anywhere">
                         {account.label}
                       </CardTitle>
                     </div>
@@ -136,17 +133,17 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                   <Link
                     href={`/accounts/${account.id}`}
                     // タッチ端末では余白を広げて 44px にし，同じだけ負のマージンで打ち消してレイアウトを保つ
-                    className="p-2 -m-1 pointer-coarse:p-3.5 pointer-coarse:-m-2.5"
+                    className="shrink-0 p-2 -m-1 pointer-coarse:p-3.5 pointer-coarse:-m-2.5"
                     aria-label={`${account.label} の詳細を見る`}
                   >
-                    <ChevronRight className="h-4 w-4 text-zinc-400 transition-transform hover:translate-x-0.5 hover:text-zinc-400" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform hover:translate-x-0.5 hover:text-muted-foreground" />
                   </Link>
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
                 <Link href={`/accounts/${account.id}`}>
                   {/* ガイドブック: 数値を最も目立たせる */}
-                  <p className="text-2xl font-bold tracking-tight text-zinc-50 font-mono">
+                  <p className="type-metric text-foreground">
                     {formatCurrency(totalBalance)}
                   </p>
 
@@ -155,18 +152,18 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                     {account.subAccounts.map(sa => (
                       <div
                         key={sa.id}
-                        className="flex items-center justify-between text-sm"
+                        className="flex items-baseline justify-between gap-2 text-sm"
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span
                             className="inline-block h-2 w-2 shrink-0 rounded-full"
                             style={{ background: assetTypeColor(sa.assetType) }}
                           />
-                          <span className="text-zinc-400 truncate">
+                          <span className="text-muted-foreground wrap-anywhere">
                             {sa.currentName}
                           </span>
                         </span>
-                        <span className="font-mono text-zinc-300">
+                        <span className="shrink-0 tabular-nums text-secondary-foreground">
                           {formatCurrency(sa.balance)}
                         </span>
                       </div>
@@ -195,8 +192,8 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                       );
 
                       return (
-                        <div className="mt-3 pt-3 border-t border-zinc-700/50">
-                          <div className="mb-1.5 text-xs font-medium text-zinc-400">
+                        <div className="mt-3 pt-3 border-t border-border">
+                          <div className="mb-1.5 text-xs font-medium text-muted-foreground">
                             クレジットカード請求
                           </div>
                           {futureBillings.map((b, i) => (
@@ -206,22 +203,24 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                             >
                               {/* 名前と日付を縦に積む（横並びだと狭い幅で日付が切れる） */}
                               <div className="min-w-0 flex-1">
-                                <span className="block text-zinc-400 truncate">
+                                <span className="block text-muted-foreground truncate">
                                   {b.subAccountName}
                                 </span>
-                                <span className="block text-[11px] text-zinc-400">
+                                <span className="block text-xs text-muted-foreground">
                                   {formatJSTDate(b.billingDate)}
                                 </span>
                               </div>
-                              <span className="font-mono text-red-400 text-sm shrink-0 ml-2">
+                              <span className="tabular-nums text-danger text-sm shrink-0 ml-2">
                                 {formatCurrency(b.amount)}
                               </span>
                             </div>
                           ))}
                           {thisMonthBillings.length > 0 && (
-                            <div className="mt-1.5 pt-1.5 border-t border-zinc-700/30 flex items-center justify-between text-sm font-medium">
-                              <span className="text-zinc-300">今月合計</span>
-                              <span className="font-mono text-red-300">
+                            <div className="mt-1.5 pt-1.5 border-t border-border flex items-center justify-between text-sm font-medium">
+                              <span className="text-secondary-foreground">
+                                今月合計
+                              </span>
+                              <span className="tabular-nums text-danger">
                                 {formatCurrency(thisMonthTotal)}
                               </span>
                             </div>

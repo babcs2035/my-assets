@@ -67,7 +67,7 @@ function SortableHead({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="ml-auto flex cursor-pointer select-none items-center justify-end gap-0.5 hover:text-zinc-100 transition-colors pointer-coarse:min-h-11"
+        className="ml-auto flex cursor-pointer select-none items-center justify-end gap-0.5 hover:text-foreground transition-colors pointer-coarse:min-h-11"
       >
         {label}
         {isActive ? (
@@ -77,7 +77,10 @@ function SortableHead({
             <ChevronUp className="h-3 w-3" />
           )
         ) : (
-          <ChevronsUpDown className="h-3 w-3 text-zinc-500" aria-hidden />
+          <ChevronsUpDown
+            className="h-3 w-3 text-muted-foreground"
+            aria-hidden
+          />
         )}
       </button>
     </TableHead>
@@ -166,15 +169,15 @@ export function HoldingTable({
         {sortedHoldings.map(h => (
           <TableRow key={h.id}>
             {/* 銘柄名は長いものが多く，列に min-width を付けると狭い画面で表が大きく横にはみ出すため，省略して全文は title で見せる (ACC-17) */}
-            <TableCell className="font-medium text-zinc-200">
+            <TableCell className="font-medium text-foreground">
               <span className="block max-w-[220px] truncate" title={h.name}>
                 {h.name}
               </span>
             </TableCell>
-            <TableCell className="whitespace-nowrap text-zinc-400 text-sm">
+            <TableCell className="whitespace-nowrap text-muted-foreground text-sm">
               {h.account}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-right font-mono text-zinc-300">
+            <TableCell className="whitespace-nowrap text-right tabular-nums text-secondary-foreground">
               {/* 暗号資産の数量は小数点多目が必要なため桁数を拡大する */}
               {h.quantity.toLocaleString("ja-JP", {
                 maximumFractionDigits: 8,
@@ -182,25 +185,25 @@ export function HoldingTable({
             </TableCell>
             {showDetails && (
               <>
-                <TableCell className="whitespace-nowrap text-right font-mono font-medium text-zinc-100">
+                <TableCell className="whitespace-nowrap text-right tabular-nums font-medium text-foreground">
                   {formatCurrency(h.acquisitionCost)}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right font-mono text-zinc-300">
+                <TableCell className="whitespace-nowrap text-right tabular-nums text-secondary-foreground">
                   {formatCurrency(h.unitPrice)}
                 </TableCell>
               </>
             )}
-            <TableCell className="whitespace-nowrap text-right font-mono font-medium text-zinc-100">
+            <TableCell className="whitespace-nowrap text-right tabular-nums font-medium text-foreground">
               {formatCurrency(h.valuation)}
             </TableCell>
             {showDetails && (
               <TableCell
-                className={`whitespace-nowrap text-right font-mono ${
+                className={`whitespace-nowrap text-right tabular-nums ${
                   h.dayBeforeRatio == null || h.dayBeforeRatio === 0
-                    ? "text-zinc-400"
+                    ? "text-muted-foreground"
                     : h.dayBeforeRatio > 0
-                      ? "text-emerald-400"
-                      : "text-red-400"
+                      ? "text-success"
+                      : "text-danger"
                 }`}
               >
                 {/* 前回の履歴がない銘柄は null になる．0 と区別して「—」を出す */}
@@ -210,19 +213,19 @@ export function HoldingTable({
               </TableCell>
             )}
             <TableCell
-              className={`whitespace-nowrap text-right font-mono ${h.gainLoss >= 0 ? "text-emerald-400" : "text-red-400"}`}
+              className={`whitespace-nowrap text-right tabular-nums ${h.gainLoss >= 0 ? "text-success" : "text-danger"}`}
             >
               {formatSignedCurrency(h.gainLoss)}
             </TableCell>
             {/* 取得価額が 0 の銘柄 (ポイント運用や株式分割の端数など) は損益率を計算できず，
                 MoneyForward は 0 を返す．緑の「+0.00%」だと損益ゼロに見えるので「—」を出す (ACC-14) */}
             <TableCell
-              className={`whitespace-nowrap text-right font-mono ${
+              className={`whitespace-nowrap text-right tabular-nums ${
                 h.acquisitionCost === 0
-                  ? "text-zinc-400"
+                  ? "text-muted-foreground"
                   : h.gainLossRate >= 0
-                    ? "text-emerald-400"
-                    : "text-red-400"
+                    ? "text-success"
+                    : "text-danger"
               }`}
             >
               {h.acquisitionCost === 0

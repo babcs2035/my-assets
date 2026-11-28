@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { ASSET_COLORS, CHART_COLORS } from "@/lib/chart-colors";
 
 /**
  * 入出金明細・残高推移のバックフィル開始日（JST）である．
@@ -298,12 +299,7 @@ export function assetTypeLabel(type: string): string {
  * グラフなどの UI 要素での色分けに使用することを想定している．
  */
 export function assetTypeColor(type: string): string {
-  const colors: Record<string, string> = {
-    CASH: "#3b82f6", // Blue
-    INVESTMENT: "#8b5cf6", // Violet
-    CRYPTO: "#f59e0b", // Amber
-    POINT: "#10b981", // Emerald
-    LIABILITY: "#ef4444", // Red
-  };
-  return colors[type] ?? "#94a3b8";
+  return Object.hasOwn(ASSET_COLORS, type)
+    ? ASSET_COLORS[type]
+    : CHART_COLORS.neutral;
 }

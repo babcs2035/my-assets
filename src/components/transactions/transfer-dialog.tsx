@@ -151,7 +151,7 @@ export function TransferDialog({
             <ArrowDownUp className="h-4 w-4" />
             振替扱いに設定
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="wrap-anywhere">
             振替先の子口座にある同じ日付・逆符号・同額の明細と結びます．見つからなければ相手側の明細を追加します．
             <br />
             摘要: {transactionDesc}
@@ -163,7 +163,7 @@ export function TransferDialog({
           <div className="space-y-2">
             <Label
               htmlFor="transfer-main-account"
-              className="text-sm font-medium text-zinc-300"
+              className="text-sm font-medium text-secondary-foreground"
             >
               振替先金融機関
             </Label>
@@ -192,7 +192,7 @@ export function TransferDialog({
           <div className="space-y-2">
             <Label
               htmlFor="transfer-sub-account"
-              className="text-sm font-medium text-zinc-300"
+              className="text-sm font-medium text-secondary-foreground"
             >
               振替先子口座
             </Label>
@@ -224,11 +224,11 @@ export function TransferDialog({
             <div className="space-y-1">
               <Label
                 htmlFor="transfer-create-rule"
-                className="text-sm font-medium text-zinc-300"
+                className="text-sm font-medium text-secondary-foreground"
               >
                 同じ摘要の振替ルールを作成する
               </Label>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-muted-foreground">
                 この摘要の既存の振替ルールは，この振替先のルールに置き換わります．
               </p>
             </div>
@@ -242,7 +242,7 @@ export function TransferDialog({
 
         <DialogFooter>
           {isPending ? (
-            <div className="flex items-center gap-2 text-sm text-zinc-400">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               設定中...
             </div>

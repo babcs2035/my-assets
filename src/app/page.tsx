@@ -2,18 +2,22 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  LayoutDashboard,
   Minus,
 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCurrentMonthIncomeExpense } from "@/actions/assets";
 import {
-  getAssetHistory,
+  getDashboardChartData,
+  getDashboardComparisons,
   getDashboardKPI,
   getExpiringPoints,
 } from "@/actions/dashboard";
 import { DashboardAreaChart } from "@/components/dashboard/dashboard-charts";
+import {
+  FinancialMetric,
+  FinancialMetricGroup,
+} from "@/components/financial-metric";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -55,8 +59,8 @@ export const metadata: Metadata = {
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader title="ダッシュボード" icon={LayoutDashboard} />
+    <div className="space-y-6">
+      <PageHeader title="ダッシュボード" />
 
       {/* layout で children 全体を Suspense に包むと，その内側で呼ぶ notFound() が
           HTTP 200 になる（口座詳細の soft 404）．データを待つ部分だけをページ内の Suspense に入れる */}
@@ -73,15 +77,11 @@ export default function DashboardPage() {
 async function DashboardContent() {
   logger.info("🏠 Rendering DashboardPage...");
 
-  const [kpi, history, expiringPoints, monthlyIncomeExpense] =
-    await Promise.all([
-      getDashboardKPI(),
-      getAssetHistory(),
-      getExpiringPoints(),
-      getCurrentMonthIncomeExpense(),
-    ]);
-
-  const chartData = history;
+  const [kpi, expiringPoints, monthlyIncomeExpense] = await Promise.all([
+    getDashboardKPI(),
+    getExpiringPoints(),
+    getCurrentMonthIncomeExpense(),
+  ]);
 
   // 前日比の基準が昨日でない（同期が止まっていた）ときは，数日分の変化を 1 日分と
   // 読み違えないよう「前日」ではなく基準日（MM/DD）を見出しにする (DASH-4)
@@ -91,26 +91,11 @@ async function DashboardContent() {
       ? kpi.baselineDateKey.slice(5).replace("-", "/")
       : "前日";
 
-  const assetOnlySeries = [
-    { key: "CASH", label: "預金・現金" },
-    { key: "INVESTMENT", label: "投資信託・証券" },
-    { key: "CRYPTO", label: "暗号資産" },
-    { key: "POINT", label: "ポイント" },
-  ] as const;
-
-  // 演算子の優先度で `+` は `??` より高いため，各項を括弧で囲む必要がある
-  // （囲まないと CASH が存在する限り totalAssets は CASH のみになる）
-  const totalAssets =
-    (kpi.byAssetType.CASH ?? 0) +
-    (kpi.byAssetType.INVESTMENT ?? 0) +
-    (kpi.byAssetType.CRYPTO ?? 0) +
-    (kpi.byAssetType.POINT ?? 0);
-
   // 前月比の表示（差が 0 の場合は中性の Minus アイコンを表示し，
   // 緑の「上昇」矢印を出さない）
   const renderMonthDiff = (diff: number, upIsGood: boolean) => {
-    const upClass = upIsGood ? "text-emerald-500" : "text-red-500";
-    const downClass = upIsGood ? "text-red-500" : "text-emerald-500";
+    const upClass = upIsGood ? "text-success" : "text-danger";
+    const downClass = upIsGood ? "text-danger" : "text-success";
     return (
       <>
         {diff > 0 ? (
@@ -118,7 +103,7 @@ async function DashboardContent() {
         ) : diff < 0 ? (
           <ArrowDownRight className={`h-4 w-4 ${downClass} shrink-0`} />
         ) : (
-          <Minus className="h-4 w-4 text-zinc-500 shrink-0" />
+          <Minus className="h-4 w-4 text-muted-foreground shrink-0" />
         )}
         <span
           className={
@@ -126,289 +111,115 @@ async function DashboardContent() {
               ? `${upClass} font-medium`
               : diff < 0
                 ? `${downClass} font-medium`
-                : "text-zinc-400"
+                : "text-muted-foreground"
           }
         >
           {formatSignedCurrency(diff)}
         </span>
-        <span className="text-zinc-400">前月同期比</span>
+        <span className="text-muted-foreground">前月同期比</span>
       </>
     );
   };
 
   return (
     <>
-      {/* ── KPI 指標エリア ──────────────────────── */}
-      {/* 純資産のみ表示（総資産・総負債は削除） */}
-      <div className="grid gap-4">
-        <Card className="kpi-card" style={{ animationDelay: "0ms" }}>
-          <CardContent className="pt-2 pb-1">
-            <p className="text-[13px] font-medium text-zinc-400 mb-0.5">
-              純資産
-            </p>
-            <div
-              className="text-2xl sm:text-3xl font-bold text-zinc-50 font-mono tracking-tight"
-              title={formatCurrency(kpi.netWorth)}
-            >
-              {formatCurrency(kpi.netWorth)}
-            </div>
-            {/* 前日比 – ガイドブック: 比較対象を提供する
-                （直近 7 日に記録のない表示口座がある場合は dailyChange が null になり「—」表示） */}
-            <div className="flex items-center text-sm text-muted-foreground mt-2.5 gap-1.5">
-              {kpi.dailyChange === null ? (
-                <>
-                  <span className="text-zinc-400">—</span>
-                  <span className="text-zinc-400">前日比</span>
-                </>
+      <div className="grid gap-3 xl:grid-cols-[1fr_3fr]">
+        <FinancialMetric
+          label="純資産"
+          value={formatCurrency(kpi.netWorth)}
+          featured
+        >
+          {kpi.dailyChange === null ? (
+            <>
+              <span className="text-muted-foreground">—</span>
+              <span className="text-muted-foreground">前日比</span>
+            </>
+          ) : (
+            <>
+              {kpi.dailyChange > 0 ? (
+                <ArrowUpRight className="h-4 w-4 text-success shrink-0" />
+              ) : kpi.dailyChange < 0 ? (
+                <ArrowDownRight className="h-4 w-4 text-danger shrink-0" />
               ) : (
-                <>
-                  {kpi.dailyChange > 0 ? (
-                    <ArrowUpRight className="h-4 w-4 text-emerald-500 shrink-0" />
-                  ) : kpi.dailyChange < 0 ? (
-                    <ArrowDownRight className="h-4 w-4 text-red-500 shrink-0" />
-                  ) : (
-                    <Minus className="h-4 w-4 text-zinc-500 shrink-0" />
-                  )}
-                  <span
-                    className={
-                      kpi.dailyChange > 0
-                        ? "text-emerald-500 font-medium"
-                        : kpi.dailyChange < 0
-                          ? "text-red-500 font-medium"
-                          : "text-zinc-400"
-                    }
-                  >
-                    {formatSignedCurrency(kpi.dailyChange)}
-                  </span>
-                  <span className="text-zinc-400">{baselineLabel}比</span>
-                </>
+                <Minus className="h-4 w-4 text-muted-foreground shrink-0" />
               )}
-            </div>
-          </CardContent>
-        </Card>
+              <span
+                className={
+                  kpi.dailyChange > 0
+                    ? "text-success font-medium"
+                    : kpi.dailyChange < 0
+                      ? "text-danger font-medium"
+                      : "text-muted-foreground"
+                }
+              >
+                {formatSignedCurrency(kpi.dailyChange)}
+              </span>
+              <span className="text-muted-foreground">{baselineLabel}比</span>
+            </>
+          )}
+        </FinancialMetric>
+
+        <FinancialMetricGroup>
+          <FinancialMetric
+            label="今月の収入"
+            value={formatCurrency(monthlyIncomeExpense.current.income)}
+            tone="positive"
+          >
+            {renderMonthDiff(
+              monthlyIncomeExpense.current.income -
+                monthlyIncomeExpense.previous.income,
+              true,
+            )}
+          </FinancialMetric>
+          <FinancialMetric
+            label="今月の支出"
+            value={formatCurrency(monthlyIncomeExpense.current.expense)}
+            tone="negative"
+          >
+            {renderMonthDiff(
+              monthlyIncomeExpense.current.expense -
+                monthlyIncomeExpense.previous.expense,
+              false,
+            )}
+          </FinancialMetric>
+          <FinancialMetric
+            label="今月の収支"
+            value={formatCurrency(monthlyIncomeExpense.current.balance)}
+            tone={
+              monthlyIncomeExpense.current.balance >= 0
+                ? "positive"
+                : "negative"
+            }
+          >
+            {renderMonthDiff(
+              monthlyIncomeExpense.current.balance -
+                monthlyIncomeExpense.previous.balance,
+              true,
+            )}
+          </FinancialMetric>
+        </FinancialMetricGroup>
       </div>
 
-      {/* ── 今月の収支 ──────────────────────────── */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardContent className="pt-2 pb-1">
-            <p className="text-[13px] font-medium text-zinc-400 mb-0.5">
-              今月の収入
-            </p>
-            <div className="text-2xl sm:text-3xl font-bold text-emerald-400 font-mono">
-              {formatCurrency(monthlyIncomeExpense.current.income)}
-            </div>
-            <div className="flex items-center text-sm text-muted-foreground mt-2.5 gap-1.5">
-              {renderMonthDiff(
-                monthlyIncomeExpense.current.income -
-                  monthlyIncomeExpense.previous.income,
-                true,
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-2 pb-1">
-            <p className="text-[13px] font-medium text-zinc-400 mb-0.5">
-              今月の支出
-            </p>
-            <div className="text-2xl sm:text-3xl font-bold text-red-400 font-mono">
-              {formatCurrency(monthlyIncomeExpense.current.expense)}
-            </div>
-            <div className="flex items-center text-sm text-muted-foreground mt-2.5 gap-1.5">
-              {renderMonthDiff(
-                monthlyIncomeExpense.current.expense -
-                  monthlyIncomeExpense.previous.expense,
-                false,
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-2 pb-1">
-            <p className="text-[13px] font-medium text-zinc-400 mb-0.5">
-              今月の収支
-            </p>
-            <div
-              className={`text-2xl sm:text-3xl font-bold font-mono ${monthlyIncomeExpense.current.balance >= 0 ? "text-emerald-400" : "text-red-400"}`}
-            >
-              {formatCurrency(monthlyIncomeExpense.current.balance)}
-            </div>
-            <div className="flex items-center text-sm text-muted-foreground mt-2.5 gap-1.5">
-              {renderMonthDiff(
-                monthlyIncomeExpense.current.balance -
-                  monthlyIncomeExpense.previous.balance,
-                true,
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── グラフエリア ────────────────────────── */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        {/* 資産推移（積み上げ面グラフ） */}
-        <Card className="col-span-1 lg:col-span-5 overflow-hidden">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium text-zinc-200">
-              資産推移（積み上げ・日次）
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pl-0 sm:pl-2">
-            <DashboardAreaChart data={chartData} />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── 資産構成詳細 ────────────────────────── */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-medium text-zinc-200">
-            資産構成詳細
-          </CardTitle>
+        <CardHeader>
+          <CardTitle>資産推移（積み上げ・日次）</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="whitespace-nowrap">カテゴリー</TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  金額
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  比率
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  {baselineLabel}
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  1週間
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  1カ月
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  1年
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(() => {
-                const history = chartData;
-                // 比較対象日は JST カレンダー基準で計算する（DB の日付は JST 日付の
-                // UTC 真夜中で保存されるため，Date.UTC で同形式の Date を生成する）。
-                // ローカル TZ の setDate/setMonth では DST 移行日で時刻が 1 時間ずれ，
-                // JST 日付が 1 日ずれる可能性がある
-                const nowKey = formatJSTDate(new Date());
-                const [ny, nm, nd] = nowKey.split("-").map(Number);
-                const oneWeekAgo = new Date(Date.UTC(ny, nm - 1, nd - 7));
-                // 月単位の比較日は末日に丸める（3/31 の 1 カ月前は 2/28，2/29 の 1 年前は 2/28）
-                const oneMonthAgo = shiftUtcDateOnlyByMonths(ny, nm, nd, -1);
-                const oneYearAgo = shiftUtcDateOnlyByMonths(ny, nm, nd, -12);
-
-                // chartData のキーは JST 日付文字列のため，JST で検索する
-                // （サーバーの TZ が JST でない環境でも正しくヒットする）
-                // 対象日付に履歴エントリが無い場合は null を返す（UI は「—」表示）
-                const findValue = (date: Date, key: string): number | null => {
-                  const dateStr = formatJSTDate(date);
-                  const entry = history.find(h => h.date === dateStr);
-                  // entry の型には date: string が含まれるため Number で強制変換する
-                  return entry
-                    ? Number(entry[key as keyof typeof entry] ?? 0)
-                    : null;
-                };
-
-                // 比較対象のデータが無い（null）場合は「—」を表示する．
-                // 0 と比較すると「+X (0.00%)」という誤解を招く表示になるため．
-                // 差が 0 なら増えた扱いの緑にせず，基準が 0 なら率を出さない (DASH-5)
-                const renderChange = (current: number, ago: number | null) => {
-                  if (ago === null) {
-                    return <span className="text-zinc-400">—</span>;
-                  }
-                  const change = current - ago;
-                  const rate = formatChangeRate(current, ago);
-                  return (
-                    <>
-                      <span
-                        className={
-                          change > 0
-                            ? "text-emerald-400"
-                            : change < 0
-                              ? "text-red-400"
-                              : "text-zinc-400"
-                        }
-                      >
-                        {change === 0
-                          ? formatCurrency(0)
-                          : formatSignedCurrency(change)}
-                      </span>
-                      {rate !== null && (
-                        <span className="whitespace-nowrap text-zinc-400 ml-0.5">
-                          ({rate})
-                        </span>
-                      )}
-                    </>
-                  );
-                };
-
-                return assetOnlySeries.map(s => {
-                  const current = kpi.byAssetType[s.key] ?? 0;
-                  const pct =
-                    totalAssets > 0
-                      ? ((current / totalAssets) * 100).toFixed(1)
-                      : "0";
-                  const yesterday = kpi.yesterdayByType
-                    ? (kpi.yesterdayByType[s.key] ?? null)
-                    : null;
-                  const weekAgo = findValue(oneWeekAgo, s.key);
-                  const monthAgo = findValue(oneMonthAgo, s.key);
-                  const yearAgo = findValue(oneYearAgo, s.key);
-
-                  return (
-                    <TableRow key={s.key}>
-                      <TableCell className="whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: assetTypeColor(s.key) }}
-                          />
-                          <span className="whitespace-nowrap text-sm text-zinc-200 truncate">
-                            {s.label}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-base font-medium text-zinc-100">
-                        {formatCurrency(current)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-sm text-zinc-300">
-                        {pct}%
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-sm">
-                        {renderChange(current, yesterday)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-sm">
-                        {renderChange(current, weekAgo)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-sm">
-                        {renderChange(current, monthAgo)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-sm">
-                        {renderChange(current, yearAgo)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                });
-              })()}
-            </TableBody>
-          </Table>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-[350px]" />}>
+            <DashboardChart />
+          </Suspense>
         </CardContent>
       </Card>
 
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <DashboardAssetComposition kpi={kpi} baselineLabel={baselineLabel} />
+      </Suspense>
+
       {/* ── ポイント期限通知 ───────────────────── */}
       {expiringPoints.length > 0 && (
-        <Card className="border-amber-900/50 bg-amber-950/10 overflow-hidden">
+        <Card className="border-warning/50 bg-warning/10 overflow-hidden">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm text-amber-500">
+            <CardTitle className="flex items-center gap-2 text-warning">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               期限切れ間近のポイント
             </CardTitle>
@@ -418,21 +229,21 @@ async function DashboardContent() {
               {expiringPoints.map(p => (
                 <div
                   key={p.id}
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-amber-900/30 pb-3 last:border-0 last:pb-0 gap-2"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-warning/30 pb-3 last:border-0 last:pb-0 gap-2"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-medium text-zinc-200 truncate text-sm">
+                    <span className="font-medium text-foreground truncate text-sm">
                       {p.subAccount.mainAccount.label}
                     </span>
-                    <span className="text-xs text-zinc-400 truncate">
+                    <span className="text-xs text-muted-foreground truncate">
                       {p.subAccount.currentName}
                     </span>
                   </div>
                   <div className="flex items-center justify-between sm:block sm:text-right w-full sm:w-auto">
-                    <div className="text-amber-400 font-mono text-base font-bold">
+                    <div className="text-warning tabular-nums text-sm font-semibold">
                       {p.points.toLocaleString("ja-JP")} pt
                     </div>
-                    <div className="text-xs text-amber-600">
+                    <div className="text-xs text-warning">
                       {(() => {
                         if (!p.expirationDate) return "—";
                         // JST カレンダー日数の差で計算する（expirationDate は JST 日付の
@@ -462,9 +273,180 @@ async function DashboardContent() {
   );
 }
 
+/** 初期の 1 カ月間の推移を描画する． */
+async function DashboardChart(): Promise<React.JSX.Element> {
+  return <DashboardAreaChart data={await getDashboardChartData("1M")} />;
+}
+
+/** 表に表示する 3 日分の残高を取得する． */
+async function DashboardAssetComposition({
+  kpi,
+  baselineLabel,
+}: {
+  kpi: Awaited<ReturnType<typeof getDashboardKPI>>;
+  baselineLabel: string;
+}): Promise<React.JSX.Element> {
+  const nowKey = formatJSTDate(new Date());
+  const [year, month, day] = nowKey.split("-").map(Number);
+  const oneWeekAgo = addDaysToDateKey(nowKey, -7);
+  const oneMonthAgo = formatJSTDate(
+    shiftUtcDateOnlyByMonths(year, month, day, -1),
+  );
+  const oneYearAgo = formatJSTDate(
+    shiftUtcDateOnlyByMonths(year, month, day, -12),
+  );
+  const dates = [oneWeekAgo, oneMonthAgo, oneYearAgo];
+  const rows = await getDashboardComparisons(dates);
+  const availableDates = new Set(rows.map(row => row.date));
+  const balances = new Map(
+    rows.map(row => [`${row.date}:${row.assetType}`, row.balance]),
+  );
+
+  /** 履歴がない日と，記録はあるが区分合計が 0 円の日を区別する． */
+  function findValue(date: string, key: string): number | null {
+    return availableDates.has(date)
+      ? (balances.get(`${date}:${key}`) ?? 0)
+      : null;
+  }
+
+  const assetOnlySeries = [
+    { key: "CASH", label: "預金・現金" },
+    { key: "INVESTMENT", label: "投資信託・証券" },
+    { key: "CRYPTO", label: "暗号資産" },
+    { key: "POINT", label: "ポイント" },
+  ] as const;
+
+  // 演算子の優先度で `+` は `??` より高いため，各項を括弧で囲む必要がある
+  // （囲まないと CASH が存在する限り totalAssets は CASH のみになる）
+  const totalAssets =
+    (kpi.byAssetType.CASH ?? 0) +
+    (kpi.byAssetType.INVESTMENT ?? 0) +
+    (kpi.byAssetType.CRYPTO ?? 0) +
+    (kpi.byAssetType.POINT ?? 0);
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle>資産構成詳細</CardTitle>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="whitespace-nowrap">カテゴリー</TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                金額
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                比率
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                {baselineLabel}
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                1週間
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                1カ月
+              </TableHead>
+              <TableHead className="whitespace-nowrap text-right">
+                1年
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(() => {
+              // 比較対象のデータが無い（null）場合は「—」を表示する．
+              // 0 と比較すると「+X (0.00%)」という誤解を招く表示になるため．
+              // 差が 0 なら増えた扱いの緑にせず，基準が 0 なら率を出さない (DASH-5)
+              const renderChange = (current: number, ago: number | null) => {
+                if (ago === null) {
+                  return <span className="text-muted-foreground">—</span>;
+                }
+                const change = current - ago;
+                const rate = formatChangeRate(current, ago);
+                return (
+                  <>
+                    <span
+                      className={
+                        change > 0
+                          ? "text-success"
+                          : change < 0
+                            ? "text-danger"
+                            : "text-muted-foreground"
+                      }
+                    >
+                      {change === 0
+                        ? formatCurrency(0)
+                        : formatSignedCurrency(change)}
+                    </span>
+                    {rate !== null && (
+                      <span className="whitespace-nowrap text-muted-foreground ml-0.5">
+                        ({rate})
+                      </span>
+                    )}
+                  </>
+                );
+              };
+
+              return assetOnlySeries.map(s => {
+                const current = kpi.byAssetType[s.key] ?? 0;
+                const pct =
+                  totalAssets > 0
+                    ? ((current / totalAssets) * 100).toFixed(1)
+                    : "0";
+                const yesterday = kpi.yesterdayByType
+                  ? (kpi.yesterdayByType[s.key] ?? null)
+                  : null;
+                const weekAgo = findValue(oneWeekAgo, s.key);
+                const monthAgo = findValue(oneMonthAgo, s.key);
+                const yearAgo = findValue(oneYearAgo, s.key);
+
+                return (
+                  <TableRow key={s.key}>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: assetTypeColor(s.key) }}
+                        />
+                        <span className="whitespace-nowrap text-sm text-foreground truncate">
+                          {s.label}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm font-medium text-foreground">
+                      {formatCurrency(current)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm text-secondary-foreground">
+                      {pct}%
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                      {renderChange(current, yesterday)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                      {renderChange(current, weekAgo)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                      {renderChange(current, monthAgo)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                      {renderChange(current, yearAgo)}
+                    </TableCell>
+                  </TableRow>
+                );
+              });
+            })()}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
 /**
  * ダッシュボードのスケルトンローディングである．
- * KPI，今月の収支 3 枚，推移グラフ，資産構成の並びに合わせ，表示時のずれを抑える．
+ * 純資産，今月の収支，推移グラフ，資産構成の並びに合わせ，表示時のずれを抑える．
  */
 function DashboardSkeleton() {
   // 包む div で親の space-y-6 が子に届かなくなるので，同じ間隔をここで付け直す．
@@ -472,11 +454,9 @@ function DashboardSkeleton() {
   return (
     <div role="status" className="space-y-6">
       <span className="sr-only">読み込み中</span>
-      <Skeleton className="h-[118px] w-full" />
-      <div className="grid gap-4 md:grid-cols-3">
-        <Skeleton className="h-[118px] w-full" />
-        <Skeleton className="h-[118px] w-full" />
-        <Skeleton className="h-[118px] w-full" />
+      <div className="grid gap-3 xl:grid-cols-[1fr_3fr]">
+        <Skeleton className="h-[110px] w-full" />
+        <Skeleton className="h-[200px] w-full sm:h-[110px]" />
       </div>
       <Skeleton className="h-[400px] w-full" />
       <Skeleton className="h-[280px] w-full" />

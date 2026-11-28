@@ -85,7 +85,11 @@ export function MonthNavigator({
           value={String(year)}
           onValueChange={v => changeToClampedMonth(Number(v), month)}
         >
-          <SelectTrigger size="sm" className="h-9 w-24 sm:w-32" aria-label="年">
+          <SelectTrigger
+            size="sm"
+            className="h-9 w-24 gap-1 px-2 tabular-nums sm:w-32"
+            aria-label="年"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -100,7 +104,11 @@ export function MonthNavigator({
           value={String(month)}
           onValueChange={v => changeToClampedMonth(year, Number(v))}
         >
-          <SelectTrigger size="sm" className="h-9 w-16 sm:w-20" aria-label="月">
+          <SelectTrigger
+            size="sm"
+            className="h-9 w-20 gap-1 px-2 tabular-nums"
+            aria-label="月"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -134,7 +142,7 @@ export function MonthNavigator({
         type="button"
         variant="ghost"
         size="sm"
-        className="h-8 text-xs"
+        className="h-8"
         onClick={onThisMonth}
       >
         今月

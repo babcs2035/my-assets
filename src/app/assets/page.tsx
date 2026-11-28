@@ -1,4 +1,3 @@
-import { TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getAssetBreakdown } from "@/actions/assets";
@@ -22,8 +21,8 @@ export const metadata: Metadata = {
  */
 export default function AssetsPage() {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader title="資産" icon={TrendingUp} />
+    <div className="space-y-6">
+      <PageHeader title="資産" />
 
       {/* layout ではなくページ内で Suspense に包む（layout で包むと口座詳細の notFound() が HTTP 200 になる） */}
       <Suspense

@@ -28,12 +28,10 @@ export default function RouteError({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24">
-      <AlertTriangle className="h-10 w-10 text-red-400" />
+      <AlertTriangle className="size-6 text-danger" aria-hidden="true" />
       <div className="text-center space-y-1">
-        <p className="text-base font-medium text-zinc-200">
-          表示中に問題が発生しました
-        </p>
-        <p className="text-sm text-zinc-400">
+        <h1 className="page-heading">表示中に問題が発生しました</h1>
+        <p className="text-sm text-muted-foreground">
           ページを再読み込みしても解決しない場合は，時間を空けてから再度お試しください．
         </p>
       </div>

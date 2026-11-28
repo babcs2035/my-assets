@@ -2,18 +2,37 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type * as React from "react";
-import { DayFlag, DayPicker, SelectionState, UI } from "react-day-picker";
+import {
+  type ChevronProps,
+  DayFlag,
+  DayPicker,
+  SelectionState,
+  UI,
+} from "react-day-picker";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
+/** カレンダーのナビゲーションに使う矢印を描画する． */
+function CalendarChevron({
+  orientation,
+  ...props
+}: ChevronProps): React.JSX.Element {
+  return orientation === "left" ? (
+    <ChevronLeft className="h-4 w-4" {...props} />
+  ) : (
+    <ChevronRight className="h-4 w-4" {...props} />
+  );
+}
+
+/** アプリ共通のスタイルでカレンダーを描画する． */
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
   ...props
-}: CalendarProps) {
+}: CalendarProps): React.JSX.Element {
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
@@ -33,7 +52,7 @@ function Calendar({
         ),
         [UI.Weekdays]: "grid grid-cols-7 w-full",
         [UI.Weekday]:
-          "text-muted-foreground text-center font-normal text-[0.8rem] py-2",
+          "text-muted-foreground text-center font-normal text-xs py-2",
         [UI.Day]: cn(
           buttonVariants({ variant: "ghost" }),
           "h-9 w-full p-0 font-normal rounded-none border-0 justify-start items-start",
@@ -49,14 +68,7 @@ function Calendar({
         [DayFlag.hidden]: "invisible",
         ...classNames,
       }}
-      components={{
-        Chevron: ({ orientation, ...props }) =>
-          orientation === "left" ? (
-            <ChevronLeft className="h-4 w-4" {...props} />
-          ) : (
-            <ChevronRight className="h-4 w-4" {...props} />
-          ),
-      }}
+      components={{ Chevron: CalendarChevron }}
       {...props}
     />
   );

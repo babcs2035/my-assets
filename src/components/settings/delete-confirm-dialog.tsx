@@ -37,7 +37,7 @@ export function DeleteConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>キャンセル</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} className="bg-red-600">
+          <AlertDialogAction onClick={onConfirm} className="bg-destructive">
             削除
           </AlertDialogAction>
         </AlertDialogFooter>

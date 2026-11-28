@@ -28,20 +28,15 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="ja" className="dark">
+    <html lang="ja">
       <body>
         {/* Client Component では metadata を export できないため，React の title で付ける */}
         <title>エラー | My Assets</title>
         <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-4">
-          <AlertTriangle
-            className="h-10 w-10 text-red-400"
-            aria-hidden="true"
-          />
+          <AlertTriangle className="size-6 text-danger" aria-hidden="true" />
           <div className="text-center space-y-1">
-            <h1 className="text-base font-medium text-zinc-200">
-              表示中に問題が発生しました
-            </h1>
-            <p className="text-sm text-zinc-400">
+            <h1 className="page-heading">表示中に問題が発生しました</h1>
+            <p className="text-sm text-muted-foreground">
               ページを再読み込みしても解決しない場合は，時間を空けてから再度お試しください．
             </p>
           </div>

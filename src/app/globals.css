@@ -1,258 +1,148 @@
+/* アプリ全体の配色，文字組み，状態表示を定義する． */
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "tailwindcss-animate";
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
+.modal-backdrop {
+  @apply fixed inset-0 z-50 bg-foreground/35;
+}
 
-@theme inline {
-  /* ── ベースカラー ─────────────────────────────── */
-  /* ガイドブック準拠: 背景は落ち着いたダーク、文字は高コントラスト */
-  --color-background: oklch(0.145 0.01 285);
-  --color-foreground: oklch(0.98 0 0);
+@theme static {
+  --color-background: #f5f5ef;
+  --color-foreground: #202820;
+  --color-card: #fff;
+  --color-card-foreground: #202820;
+  --color-popover: #fff;
+  --color-popover-foreground: #202820;
+  --color-primary: #285a47;
+  --color-primary-foreground: #fff;
+  --color-secondary: #edf0e9;
+  --color-secondary-foreground: #38463d;
+  --color-muted: #eff1eb;
+  --color-muted-foreground: #526057;
+  --color-accent: #e6eee7;
+  --color-accent-foreground: #204b3b;
+  --color-destructive: #a33438;
+  --color-destructive-foreground: #fff;
+  --color-success: #27634a;
+  --color-danger: #a33438;
+  --color-warning: #825412;
+  --color-information: #365778;
+  --color-border: #d8ded4;
+  --color-input: #859288;
+  --color-ring: #36765c;
+  --color-sidebar: #f0f1e9;
+  --color-sidebar-foreground: #38463d;
+  --color-sidebar-primary: #285a47;
+  --color-sidebar-primary-foreground: #fff;
+  --color-sidebar-accent: #e2ebe2;
+  --color-sidebar-accent-foreground: #204b3b;
+  --color-sidebar-border: #d8ded4;
+  --color-sidebar-ring: #36765c;
+  --color-chart-grid: #dde2da;
+  --color-chart-axis: #526057;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --radius-lg: 0.5rem;
+  --radius-md: 0.375rem;
+  --radius-sm: 0.25rem;
+  --radius-xl: 0.625rem;
+}
 
-  /* カード・ポップオーバーは背景よりわずかに明るく浮き立たせる */
-  --color-card: oklch(0.19 0.01 285);
-  --color-card-foreground: oklch(0.98 0 0);
-
-  --color-popover: oklch(0.19 0.01 285);
-  --color-popover-foreground: oklch(0.98 0 0);
-
-  /* ── アクセントカラー ──────────────────────────── */
-  /* ガイドブック: Blue を主キーカラーとして採用 */
-  --color-primary: oklch(0.62 0.16 250);
-  --color-primary-foreground: oklch(0.98 0 0);
-
-  --color-secondary: oklch(0.24 0.015 285);
-  --color-secondary-foreground: oklch(0.98 0 0);
-
-  --color-muted: oklch(0.22 0.015 285);
-  --color-muted-foreground: oklch(0.65 0.015 285);
-
-  --color-accent: oklch(0.24 0.015 285);
-  --color-accent-foreground: oklch(0.98 0 0);
-
-  --color-destructive: oklch(0.45 0.15 25);
-  --color-destructive-foreground: oklch(0.95 0.05 25);
-
-  --color-border: oklch(0.25 0.015 285);
-  --color-input: oklch(0.25 0.015 285);
-  --color-ring: oklch(0.62 0.16 250);
-
-  /* ── サイドバー ─────────────────────────────── */
-  --color-sidebar: oklch(0.13 0.01 285);
-  --color-sidebar-foreground: oklch(0.82 0.01 285);
-  --color-sidebar-primary: oklch(0.62 0.16 250);
-  --color-sidebar-primary-foreground: oklch(0.98 0 0);
-  --color-sidebar-accent: oklch(0.19 0.01 285);
-  --color-sidebar-accent-foreground: oklch(0.98 0 0);
-  --color-sidebar-border: oklch(0.19 0.01 285);
-  --color-sidebar-ring: oklch(0.62 0.16 250);
-
-  /* ── 角丸 ───────────────────────────────── */
-  --radius-lg: 0.625rem;
-  --radius-md: calc(0.625rem - 2px);
-  --radius-sm: calc(0.625rem - 4px);
-
-  /* ── チャートタイポグラフィ (統一管理) ──────── */
-  --font-size-chart: 0.875rem; /* 14px — ツールチップ・凡例・軸ラベル共通 */
+:root {
+  color-scheme: light;
+  --sidebar-width: 14rem;
+  --sidebar-width-mobile: 18rem;
+  --sidebar-width-icon: 3rem;
+  --font-size-chart: var(--text-xs);
+  --dialog-max-height: calc(
+    100dvh -
+    2rem -
+    env(safe-area-inset-top) -
+    env(safe-area-inset-bottom)
+  );
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground antialiased;
     -webkit-tap-highlight-color: transparent;
-    font-feature-settings: "palt";
-    /* viewportFit: cover ではノッチの下まで描画されるため，横向きで左右が欠けないよう内側に寄せる．
-       position: fixed の要素（Sheet，トースト）には効かないので，それぞれで余白を足す */
+    /* viewportFit: cover で横向きにしても，画面端の内容が欠けないようにする． */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }
 
-  /* ── ガラス風カード (チャートツールチップ用) ── */
-  .glass-card {
-    @apply rounded-lg border border-zinc-700/50 bg-zinc-800/80 backdrop-blur-sm;
+  button,
+  a,
+  input[type="submit"],
+  input[type="reset"],
+  input[type="checkbox"],
+  input[type="radio"],
+  [role="button"] {
+    cursor: pointer;
   }
 
-  /* ── Recharts 統一起能 — タイポグラフィ ───── */
   .recharts-wrapper,
   .recharts-tooltip-wrapper {
     font-size: var(--font-size-chart);
   }
-}
 
-:root {
-  --sidebar-width: 16rem;
-  --sidebar-width-mobile: 18rem;
-  --sidebar-width-icon: 3rem;
-}
-
-/* ── インタラクティブ要素のカーソル ───────────── */
-button,
-a,
-input[type="submit"],
-input[type="reset"],
-input[type="checkbox"],
-input[type="radio"],
-[role="button"] {
-  cursor: pointer;
-}
-
-/* ── ダークモード固定 ──────────────────────── */
-.dark body {
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-}
-
-/* ── ページ遷移アニメーション (シンプル) ─────── */
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  /* 分析結果の表は，狭い画面でも表の範囲内で横にスクロールできるようにする． */
+  .prose table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
   }
 }
 
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out both;
-}
-
-/* ── KPI カード入場アニメーション ─────────────── */
-@keyframes kpi-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+@layer components {
+  .chart-tooltip {
+    @apply rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md;
   }
 }
 
-.kpi-card {
-  animation: kpi-enter 0.35s ease-out both;
+[data-sonner-toaster][data-sonner-theme="light"] {
+  --normal-bg: var(--color-popover);
+  --normal-border: var(--color-border);
+  --normal-text: var(--color-foreground);
 }
 
-/* ユーザーがモーション軽減を希望している場合は入場アニメーションを無効化する
-   (WCAG 2.3.3 Animation from Interactions) */
-@media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .kpi-card {
-    animation: none;
-  }
+[data-sonner-toast][data-type="success"] [data-icon] {
+  color: var(--color-success);
 }
 
-/* 分析結果の Markdown テーブルが広い場合，ページ幅を押し広げずに
-   テーブル自身を横スクロールできるようにする */
-.prose table {
-  display: block;
-  overflow-x: auto;
-  max-width: 100%;
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--color-danger);
 }
 
-/* ── データテーブル共通スタイル ─────────────── */
-/* ガイドブック: グリッド・枠線を最小限に、数値はフォントを揃える */
-.data-table {
-  border-collapse: collapse;
-  width: 100%;
+[data-sonner-toast][data-type="warning"] [data-icon] {
+  color: var(--color-warning);
 }
 
-.data-table th {
-  padding: 0.625rem 0.75rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: oklch(0.6 0.015 285);
-  text-transform: none;
-  letter-spacing: 0;
-  border-bottom: 1px solid oklch(0.25 0.015 285);
-  white-space: nowrap;
+[data-sonner-toast][data-type="info"] [data-icon] {
+  color: var(--color-information);
+}
+@utility page-heading {
+  @apply text-2xl leading-tight font-semibold break-words sm:text-3xl;
 }
 
-.data-table td {
-  padding: 0.625rem 0.75rem;
-  font-size: 0.875rem;
-  border-bottom: 1px solid oklch(0.2 0.01 285);
-  white-space: nowrap;
+@utility type-section {
+  @apply text-base leading-snug font-semibold;
 }
 
-.data-table tbody tr:last-child td {
-  border-bottom: none;
+@utility type-subheading {
+  @apply text-sm leading-snug font-semibold;
 }
 
-.data-table tbody tr:hover {
-  background-color: oklch(0.2 0.01 285 / 0.5);
+@utility type-metric {
+  @apply text-2xl leading-tight font-semibold tabular-nums break-words;
 }
 
-/* ── 値の正負表現 ──────────────────────────── */
-.text-success {
-  color: oklch(0.72 0.18 155);
-}
-.text-warning {
-  color: oklch(0.78 0.16 70);
-}
-
-/* ── Sonner Toast カスタムスタイル ──────────── */
-@layer base {
-  [data-sonner-toast][data-type="success"] {
-    background-color: hsl(158 64% 12%) !important;
-    border-color: hsl(158 64% 28%) !important;
-    color: hsl(158 64% 95%) !important;
-  }
-  [data-sonner-toast][data-type="success"] [data-icon] {
-    color: hsl(158 64% 52%) !important;
-  }
-  [data-sonner-toast][data-type="success"] [data-description] {
-    color: hsl(158 64% 75%) !important;
-  }
-
-  [data-sonner-toast][data-type="error"] {
-    background-color: hsl(0 72% 15%) !important;
-    border-color: hsl(0 72% 35%) !important;
-    color: hsl(0 72% 95%) !important;
-  }
-  [data-sonner-toast][data-type="error"] [data-icon] {
-    color: hsl(0 72% 60%) !important;
-  }
-  [data-sonner-toast][data-type="error"] [data-description] {
-    color: hsl(0 72% 80%) !important;
-  }
-
-  [data-sonner-toast][data-type="warning"] {
-    background-color: hsl(35 92% 15%) !important;
-    border-color: hsl(35 92% 35%) !important;
-    color: hsl(35 92% 95%) !important;
-  }
-  [data-sonner-toast][data-type="warning"] [data-icon] {
-    color: hsl(35 92% 55%) !important;
-  }
-  [data-sonner-toast][data-type="warning"] [data-description] {
-    color: hsl(35 92% 80%) !important;
-  }
-
-  [data-sonner-toast][data-type="info"] {
-    background-color: hsl(215 70% 15%) !important;
-    border-color: hsl(215 70% 35%) !important;
-    color: hsl(215 70% 95%) !important;
-  }
-  [data-sonner-toast][data-type="info"] [data-icon] {
-    color: hsl(215 70% 60%) !important;
-  }
-  [data-sonner-toast][data-type="info"] [data-description] {
-    color: hsl(215 70% 80%) !important;
-  }
-
-  [data-sonner-toast][data-type="loading"] {
-    background-color: hsl(215 20% 20%) !important;
-    border-color: hsl(215 20% 35%) !important;
-    color: hsl(215 20% 95%) !important;
-  }
-  [data-sonner-toast][data-type="loading"] [data-icon] {
-    color: hsl(215 70% 60%) !important;
-  }
+@utility type-metric-featured {
+  @apply text-3xl leading-tight font-semibold tabular-nums break-words sm:text-4xl;
 }

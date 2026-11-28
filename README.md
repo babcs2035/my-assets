@@ -31,6 +31,8 @@
 | テスト | Vitest 5 |
 | タスクランナー | mise |
 
+UI の配色，文字サイズ，共通コンポーネントの変更箇所は [UI の実装ガイド](docs/d0004_2026-11-28_ui_design.md) を参照する．
+
 ## プロジェクト構造
 
 ```
@@ -97,8 +99,6 @@ mise dev
 
 basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-assets` にアクセスする．
 
-## アーキテクチャ
-
 開発サーバーは Compose 内で起動し，ホストでのソース編集を反映する．PostgreSQL への接続には Compose 内の `db` を使い，ホストに DB ポートを公開しない．既存の `.env` から `DB_PORT` とホスト向けの `DATABASE_URL` は削除できる．
 
 ホストで動く llama-server を使う場合は，`LLAMA_SERVER_URL` に `http://host.docker.internal:8080/v1/chat/completions` など，コンテナから到達できる URL を指定する．Linux では llama-server が Docker のホストゲートウェイからも接続を受け付けるように設定する．
@@ -118,6 +118,8 @@ basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-
 - `mise run check` でフォーマット，lint，型，テストを確認する．
 - `pnpm install` で依存関係をインストールし，`pnpm build` でアプリをビルドする．
 - `docker compose up --build app` で本番用イメージをローカルで起動する．ログは `docker compose logs -f app` で確認し，`docker compose down` で停止する．
+
+## アーキテクチャ
 
 ### 1. プロバイダー管理 (`Provider` モデル)
 

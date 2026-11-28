@@ -1,9 +1,10 @@
-import { Settings as SettingsLucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getSettingsData } from "@/actions/settings";
 import { PageHeader } from "@/components/page-header";
 import { SettingsContent } from "@/components/settings/settings-content";
 import { Skeleton } from "@/components/ui/skeleton";
+import logger from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
  */
 export default function SettingsPage() {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader title="設定" icon={SettingsLucideIcon} />
+    <div className="space-y-6">
+      <PageHeader title="設定" />
 
       <Suspense
         fallback={
@@ -33,8 +34,17 @@ export default function SettingsPage() {
           </div>
         }
       >
-        <SettingsContent />
+        <SettingsData />
       </Suspense>
     </div>
   );
+}
+
+/** 設定の初回データをページの応答に含める． */
+async function SettingsData(): Promise<React.JSX.Element> {
+  const data = await getSettingsData().catch((error: unknown) => {
+    logger.error({ err: error }, "Failed to load settings.");
+    return null;
+  });
+  return <SettingsContent initialData={data} />;
 }

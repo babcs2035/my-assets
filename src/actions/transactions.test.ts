@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   ruleCreate: vi.fn(),
   listFindMany: vi.fn(),
   count: vi.fn(),
+  queryRaw: vi.fn(),
 }));
 
 // 本物の logger は pino-pretty の worker を起動するので，テストでは使わない
@@ -33,6 +34,7 @@ vi.mock("@/lib/prisma", () => {
   };
   return {
     prisma: {
+      $queryRaw: mocks.queryRaw,
       transaction: {
         findUnique: mocks.findUnique,
         update: mocks.update,
@@ -62,6 +64,7 @@ vi.mock("@/lib/revalidate", () => ({
 }));
 
 import {
+  getTransactionPageData,
   getTransactions,
   markTransactionAsTransfer,
   unmarkTransfer,
@@ -71,6 +74,21 @@ import {
 const SOURCE_ID = "a".repeat(64);
 const TARGET_SUB_ACCOUNT_ID = "sub-target";
 const DATE = new Date("2026-09-30T00:00:00Z");
+
+describe("getTransactionPageData", () => {
+  it("明細のソートではカレンダーの集計を実行しない", async () => {
+    mocks.listFindMany.mockResolvedValue([]);
+    mocks.count.mockResolvedValue(0);
+
+    const result = await getTransactionPageData(
+      { year: 2026, month: 9, sortKey: "amount" },
+      false,
+    );
+
+    expect(result.calendar).toBeUndefined();
+    expect(mocks.queryRaw).not.toHaveBeenCalled();
+  });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

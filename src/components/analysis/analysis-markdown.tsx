@@ -1,0 +1,26 @@
+// 分析本文をサーバーで描画し，幅の広い表を横スクロールできるようにする．
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+const components: Components = {
+  table: ({ node: _node, ...props }) => (
+    <div className="overflow-x-auto">
+      <table {...props} />
+    </div>
+  ),
+};
+
+/** 最新の分析と履歴の本文を同じスタイルで表示する． */
+export function AnalysisMarkdown({
+  content,
+}: {
+  content: string;
+}): React.JSX.Element {
+  return (
+    <div className="prose prose-sm max-w-none break-words prose-headings:text-foreground prose-h2:type-section prose-h3:type-subheading prose-strong:text-foreground prose-code:text-secondary-foreground prose-code:bg-muted prose-code:rounded prose-code:px-1 prose-pre:bg-muted prose-pre:text-foreground prose-td:tabular-nums prose-a:text-primary">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}

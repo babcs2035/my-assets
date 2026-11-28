@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 /**
  * 404（ページが存在しない）画面である．
- * アプリのダークテーマに合わせた表示とトップページへの導線を提供する．
+ * 共通の配色と文字組みを用いた表示とトップページへの導線を提供する．
  */
 export default function NotFound() {
   return (
@@ -17,12 +17,13 @@ export default function NotFound() {
       data-myassets-not-found
       className="flex flex-col items-center justify-center gap-4 py-24"
     >
-      <FileQuestion className="h-10 w-10 text-zinc-500" />
+      <FileQuestion
+        className="size-6 text-muted-foreground"
+        aria-hidden="true"
+      />
       <div className="text-center space-y-1">
-        <p className="text-base font-medium text-zinc-200">
-          お探しのページが見つかりません
-        </p>
-        <p className="text-sm text-zinc-400">
+        <h1 className="page-heading">お探しのページが見つかりません</h1>
+        <p className="text-sm text-muted-foreground">
           URL が変更されたか，存在しないページです．
         </p>
       </div>

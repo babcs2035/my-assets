@@ -1,9 +1,10 @@
-import { Building2 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getAccountList } from "@/actions/accounts";
 import { AccountsPageContent } from "@/components/accounts/accounts-page-content";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import logger from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,11 @@ export const metadata: Metadata = {
  */
 export default function AccountsPage() {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader title="口座管理" icon={Building2} />
+    <div className="space-y-6">
+      <PageHeader title="口座管理" />
 
       <Suspense fallback={<AccountsPageSkeleton />}>
-        <AccountsPageContent />
+        <AccountsData />
       </Suspense>
     </div>
   );
@@ -46,4 +47,13 @@ function AccountsPageSkeleton() {
       ))}
     </div>
   );
+}
+
+/** 初回の口座一覧をページ応答に含める． */
+async function AccountsData(): Promise<React.JSX.Element> {
+  const accounts = await getAccountList().catch((error: unknown) => {
+    logger.error({ err: error }, "Failed to load the account list.");
+    return null;
+  });
+  return <AccountsPageContent initialAccounts={accounts} />;
 }

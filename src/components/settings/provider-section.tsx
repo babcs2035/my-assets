@@ -292,13 +292,13 @@ export function ProviderSection({
   return (
     <Card className="relative">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           プロバイダー設定
         </CardTitle>
       </CardHeader>
-      <CardContent className="relative space-y-4">
+      <CardContent className="@container relative space-y-4">
         {isLoading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-sm">
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80">
             {/* スピナーだけでは読み込み中であることが読み上げで伝わらない (UI-7) */}
             <div role="status" className="flex flex-col items-center gap-2">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -308,7 +308,7 @@ export function ProviderSection({
             </div>
           </div>
         )}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @lg:items-end">
           <div className="space-y-2">
             <Label htmlFor="provider-name">プロバイダー名</Label>
             <Input
@@ -327,7 +327,7 @@ export function ProviderSection({
                 setIsCustomProvider(v === "custom");
               }}
             >
-              <SelectTrigger id="provider-type">
+              <SelectTrigger id="provider-type" className="w-full">
                 <SelectValue placeholder="種類を選択" />
               </SelectTrigger>
               <SelectContent>
@@ -362,7 +362,7 @@ export function ProviderSection({
                       </Label>
                       <Textarea
                         id="provider-script"
-                        className="font-mono text-xs min-h-[300px]"
+                        className="tabular-nums text-xs min-h-[300px]"
                         placeholder="// Playwright script..."
                         value={scraperScript}
                         onChange={e => setScraperScript(e.target.value)}
@@ -394,9 +394,9 @@ export function ProviderSection({
           </div>
         </div>
 
-        <div className="rounded-md border border-zinc-800 overflow-hidden">
+        <div className="rounded-md border border-border overflow-hidden">
           {/* Mobile View */}
-          <div className="md:hidden divide-y divide-zinc-800">
+          <div className="divide-y @min-[700px]:hidden">
             {providers.map(provider => (
               <div key={provider.id} className="p-4 bg-card min-w-0">
                 {(() => {
@@ -404,7 +404,7 @@ export function ProviderSection({
                   return (
                     <>
                       <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
-                        <span className="font-medium text-zinc-200 truncate flex-1">
+                        <span className="font-medium text-foreground truncate flex-1">
                           {provider.name}
                         </span>
                         <SyncStatusBadge
@@ -413,18 +413,18 @@ export function ProviderSection({
                           className="shrink-0"
                         />
                       </div>
-                      <div className="text-sm text-zinc-400 mb-1 truncate">
+                      <div className="text-sm text-muted-foreground mb-1 truncate">
                         {getProviderTypeLabel(provider.type)}
                       </div>
-                      <div className="text-xs text-zinc-400 mb-3 truncate">
+                      <div className="text-xs text-muted-foreground mb-3 truncate">
                         {isSyncing ? (
-                          <span className="flex items-center gap-1 text-blue-400">
+                          <span className="flex items-center gap-1 text-primary">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             同期中
                           </span>
                         ) : provider.lastSyncAt ? (
                           <span
-                            className={`flex items-center gap-1 ${provider.lastSyncSuccess ? "text-emerald-500" : "text-red-400"}`}
+                            className={`flex items-center gap-1 ${provider.lastSyncSuccess ? "text-success" : "text-danger"}`}
                           >
                             {provider.lastSyncSuccess ? (
                               <CheckCircle2 className="h-3 w-3" />
@@ -447,7 +447,7 @@ export function ProviderSection({
                             size="sm"
                             disabled={startingProviderIds.has(provider.id)}
                             onClick={() => handleAbortSyncProvider(provider.id)}
-                            className="h-8 text-red-400 hover:text-red-300"
+                            className="h-8 text-danger hover:text-danger"
                           >
                             <Square className="mr-2 h-3.5 w-3.5" />
                             中止
@@ -467,7 +467,7 @@ export function ProviderSection({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 text-blue-400"
+                                className="h-8 text-primary"
                               >
                                 <RefreshCw className="mr-2 h-3.5 w-3.5" />
                                 同期
@@ -502,7 +502,7 @@ export function ProviderSection({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 text-zinc-400 hover:text-red-400"
+                              className="h-8 text-muted-foreground hover:text-danger"
                               disabled={isProviderSyncing(provider)}
                             >
                               <Trash2 className="mr-2 h-3.5 w-3.5" />
@@ -524,14 +524,14 @@ export function ProviderSection({
               </div>
             ))}
             {providers.length === 0 && (
-              <div className="p-8 text-center text-zinc-400">
+              <div className="p-8 text-center text-muted-foreground">
                 プロバイダーがありません
               </div>
             )}
           </div>
 
           {/* Desktop View */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden @min-[700px]:block">
             <Table className="min-w-[700px]">
               <TableHeader>
                 <TableRow>
@@ -549,13 +549,13 @@ export function ProviderSection({
               <TableBody>
                 {providers.map(provider => (
                   <TableRow key={provider.id}>
-                    <TableCell className="font-medium text-zinc-200">
+                    <TableCell className="font-medium text-foreground">
                       {provider.name}
                     </TableCell>
-                    <TableCell className="text-zinc-400">
+                    <TableCell className="text-muted-foreground">
                       {getProviderTypeLabel(provider.type)}
                     </TableCell>
-                    <TableCell className="text-zinc-400 text-xs whitespace-nowrap">
+                    <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
                       {formatJSTDateTime(provider.lastSyncAt)}
                     </TableCell>
                     <TableCell>
@@ -578,7 +578,7 @@ export function ProviderSection({
                                 }
                                 title="中止"
                                 aria-label={`プロバイダー「${provider.name}」の同期を中止`}
-                                className="text-red-400 hover:text-red-300"
+                                className="text-danger hover:text-danger"
                               >
                                 <Square className="h-4 w-4" />
                               </Button>
@@ -595,7 +595,7 @@ export function ProviderSection({
                                   title="同期"
                                   aria-label={`プロバイダー「${provider.name}」を同期`}
                                 >
-                                  <RefreshCw className="h-4 w-4 text-blue-400" />
+                                  <RefreshCw className="h-4 w-4 text-primary" />
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent>
@@ -629,7 +629,7 @@ export function ProviderSection({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="text-zinc-400 hover:text-red-400"
+                              className="text-muted-foreground hover:text-danger"
                               aria-label={`プロバイダー「${provider.name}」を削除`}
                               disabled={isProviderSyncing(provider)}
                             >
@@ -652,7 +652,7 @@ export function ProviderSection({
                   <TableRow>
                     <TableCell
                       colSpan={5}
-                      className="h-24 text-center text-zinc-400"
+                      className="h-24 text-center text-muted-foreground"
                     >
                       プロバイダーがありません
                     </TableCell>
@@ -684,7 +684,7 @@ function SyncStatusBadge({
     return (
       <Badge
         variant="outline"
-        className={`bg-blue-500/10 text-blue-400 border-blue-500/20 text-xs ${className}`}
+        className={`bg-primary/10 text-primary border-primary/20 text-xs ${className}`}
       >
         <Loader2 className="mr-1 h-3 w-3 animate-spin" />
         同期中
@@ -695,7 +695,7 @@ function SyncStatusBadge({
     return (
       <Badge
         variant="outline"
-        className={`bg-emerald-500/10 text-emerald-400 border-emerald-500/20 text-xs ${className}`}
+        className={`bg-success/10 text-success border-success/20 text-xs ${className}`}
       >
         <CheckCircle2 className="mr-1 h-3 w-3" />
         成功
@@ -706,12 +706,14 @@ function SyncStatusBadge({
     return (
       <Badge
         variant="outline"
-        className={`bg-red-500/10 text-red-400 border-red-500/20 text-xs ${className}`}
+        className={`bg-danger/10 text-danger border-danger/20 text-xs ${className}`}
       >
         <XCircle className="mr-1 h-3 w-3" />
         失敗
       </Badge>
     );
   }
-  return <span className={`text-xs text-zinc-400 ${className}`}>—</span>;
+  return (
+    <span className={`text-xs text-muted-foreground ${className}`}>—</span>
+  );
 }

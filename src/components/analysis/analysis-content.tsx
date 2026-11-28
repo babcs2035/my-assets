@@ -2,77 +2,78 @@
 
 // 分析ページのクライアントコンテンツである．
 // 分析結果の表示，履歴一覧，手動分析実行，削除機能を提供する．
-import {
-  Calendar,
-  CheckCircle2,
-  Loader2,
-  Sparkles,
-  Trash2,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { Calendar, CheckCircle2, Loader2, Trash2, XCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { type AnalysisResult, runAssetAnalysis } from "@/actions/analysis";
+import { type AnalysisSummary, runAssetAnalysis } from "@/actions/analysis";
+import { getAnalysisBody, getAnalysisPrompt } from "@/actions/analysis-history";
 import { PageHeader } from "@/components/page-header";
 import { DeleteConfirmDialog } from "@/components/settings/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatJSTDateTime } from "@/lib/utils";
 
-// LLM は列の多い表を出すことがあり，そのままだと狭い画面でカードからはみ出すため，表だけ横スクロールの枠で包む (ANA-5)
-const markdownComponents: Components = {
-  table: ({ node: _node, ...props }) => (
-    <div className="overflow-x-auto">
-      <table {...props} />
-    </div>
-  ),
-};
-
-/**
- * 分析ページのメインコンテンツコンポーネントである．
- * 分析結果の表示，履歴一覧，手動分析実行機能，削除機能を提供する．
- */
-const AnalysisContent = () => {
-  const [latestResult, setLatestResult] = useState<AnalysisResult | null>(null);
-  const [history, setHistory] = useState<AnalysisResult[]>([]);
+/** サーバーから受け取った分析履歴を表示し，開いた本文とプロンプトを読み込む． */
+export function AnalysisContent({
+  history,
+  latestBody,
+  loadFailed = false,
+}: {
+  history: AnalysisSummary[] | null;
+  latestBody: React.ReactNode;
+  loadFailed?: boolean;
+}): React.JSX.Element {
+  const router = useRouter();
+  const [refreshing, refresh] = useTransition();
+  const latestResult = history?.[0];
   const [loading, setLoading] = useState(false);
-  // 初回 fetch 完了まで true を保つ（空状態のフラッシュ表示を防ぐため）
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showPromptId, setShowPromptId] = useState<string | null>(null);
+  const [bodies, setBodies] = useState<Record<string, React.ReactNode>>({});
+  const [prompts, setPrompts] = useState<Record<string, string | null>>({});
+  const [failedBodyId, setFailedBodyId] = useState<string | null>(null);
+  const [failedPromptId, setFailedPromptId] = useState<string | null>(null);
 
-  /**
-   * 分析結果をフェッチし，状態を更新する関数である．
-   */
-  const fetchAnalysisData = useCallback(async () => {
-    try {
-      const { getAnalysisResults } = await import("@/actions/analysis");
-      const results = await getAnalysisResults(20);
-
-      // 最新の結果は上のカードに本文ごと出すので，履歴の 1 件目は自動で開かない．
-      // 開くと同じ本文が 2 回並ぶ (ANA-1)
-      if (results.length > 0) {
-        setLatestResult(results[0] as AnalysisResult);
-        setHistory(results as AnalysisResult[]);
-      } else {
-        setLatestResult(null);
-        setHistory([]);
-        setExpandedId(null);
-      }
-    } catch {
-      toast.error("分析結果の読み込みに失敗しました．");
-    } finally {
-      setIsInitialLoading(false);
-    }
-  }, []);
-
-  // 初回読み込み
   useEffect(() => {
-    void fetchAnalysisData();
-  }, [fetchAnalysisData]);
+    if (loadFailed) toast.error("分析結果の読み込みに失敗しました．");
+  }, [loadFailed]);
+
+  const hasBody = expandedId !== null && expandedId in bodies;
+  useEffect(() => {
+    if (!expandedId || hasBody || expandedId === latestResult?.id) return;
+    let active = true;
+    void getAnalysisBody(expandedId)
+      .then(body => {
+        if (active) setBodies(current => ({ ...current, [expandedId]: body }));
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to read the analysis body.", error);
+        if (active) setFailedBodyId(expandedId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [expandedId, hasBody, latestResult?.id]);
+
+  const promptId = showPromptId === "latest" ? latestResult?.id : showPromptId;
+  const hasPrompt = Boolean(promptId && promptId in prompts);
+  useEffect(() => {
+    if (!promptId || hasPrompt) return;
+    let active = true;
+    void getAnalysisPrompt(promptId)
+      .then(prompt => {
+        if (active) setPrompts(current => ({ ...current, [promptId]: prompt }));
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to read the analysis prompt.", error);
+        if (active) setFailedPromptId(promptId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [promptId, hasPrompt]);
 
   /**
    * 手動で分析を実行する関数である．
@@ -84,7 +85,7 @@ const AnalysisContent = () => {
 
       if (result.success) {
         toast.success("分析が完了しました．");
-        await fetchAnalysisData();
+        refresh(() => router.refresh());
       } else {
         toast.error(`分析に失敗しました: ${result.error}`);
       }
@@ -93,7 +94,7 @@ const AnalysisContent = () => {
     } finally {
       setLoading(false);
     }
-  }, [fetchAnalysisData]);
+  }, [router]);
 
   /**
    * 分析結果を削除する関数である．
@@ -107,7 +108,7 @@ const AnalysisContent = () => {
 
         if (result.success) {
           toast.success("分析結果を削除しました．");
-          await fetchAnalysisData();
+          refresh(() => router.refresh());
         } else {
           toast.error(`削除に失敗しました: ${result.error}`);
         }
@@ -117,13 +118,14 @@ const AnalysisContent = () => {
         setDeletingId(null);
       }
     },
-    [fetchAnalysisData],
+    [router],
   );
 
   /**
    * 分析履歴の開閉を切り替える関数である．
    */
   const handleToggleExpand = useCallback((id: string) => {
+    setFailedBodyId(null);
     setExpandedId(prev => (prev === id ? null : id));
   }, []);
 
@@ -131,44 +133,42 @@ const AnalysisContent = () => {
    * プロンプト表示の切り替えを行う関数である．
    */
   const handleTogglePrompt = useCallback((id: string) => {
+    setFailedPromptId(null);
     setShowPromptId(prev => (prev === id ? null : id));
   }, []);
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader title="分析" icon={Sparkles} />
-
-      {/* ── 分析実行ボタン ──────────────────────────── */}
-      <div className="flex justify-end">
-        <Button onClick={handleRunAnalysis} loading={loading} variant="default">
-          <Sparkles className="h-4 w-4" />
-          分析を実行
-        </Button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="分析"
+        actions={
+          <Button onClick={handleRunAnalysis} loading={loading || refreshing}>
+            分析を実行
+          </Button>
+        }
+      />
 
       {/* ── 最新分析結果 ───────────────────────────── */}
       {latestResult && (
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base font-medium text-zinc-200">
-                最新の分析結果
-              </CardTitle>
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>最新の分析結果</CardTitle>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 {latestResult.status === "COMPLETED" ? (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                    <span className="text-emerald-500">完了</span>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                    <span className="text-success">完了</span>
                   </>
                 ) : latestResult.status === "FAILED" ? (
                   <>
-                    <XCircle className="h-3.5 w-3.5 text-red-500" />
-                    <span className="text-red-500">失敗</span>
+                    <XCircle className="h-3.5 w-3.5 text-danger" />
+                    <span className="text-danger">失敗</span>
                   </>
                 ) : (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" />
-                    <span className="text-blue-500">実行中</span>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    <span className="text-primary">実行中</span>
                   </>
                 )}
                 <span>{formatJSTDateTime(latestResult.analysisDate)}</span>
@@ -176,45 +176,33 @@ const AnalysisContent = () => {
             </div>
           </CardHeader>
           <CardContent>
-            {latestResult.status === "COMPLETED" && latestResult.content ? (
-              <div className="prose prose-sm prose-invert max-w-none prose-headings:text-zinc-200 prose-h2:text-base prose-h3:text-sm prose-strong:text-zinc-100 prose-code:text-zinc-300 prose-code:bg-zinc-800 prose-code:rounded prose-code:px-1 prose-pre:bg-zinc-900 prose-a:text-blue-400">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={markdownComponents}
-                >
-                  {latestResult.content}
-                </ReactMarkdown>
-              </div>
-            ) : latestResult.status === "FAILED" && latestResult.error ? (
-              <div className="text-sm text-red-400 bg-red-950/20 border border-red-900/30 rounded-lg p-3">
-                {latestResult.error}
-              </div>
+            {(latestResult.status === "COMPLETED" && latestResult.hasContent) ||
+            (latestResult.status === "FAILED" && latestResult.hasError) ? (
+              latestBody
             ) : (
               // PENDING は一覧から除外しているので，ここに来るのは本文もエラーもない結果だけである．
               // 以前はスピナーを出していたため，実行中と誤解されて再読み込みまで回り続けて見えた (ANA-3)
-              <div className="text-sm text-zinc-400">
+              <div className="text-sm text-muted-foreground">
                 この分析には本文がありません．「分析を実行」で再実行してください．
               </div>
             )}
-            {latestResult.prompt && (
-              <div className="mt-3 pt-3 border-t border-zinc-800">
+            {latestResult.hasPrompt && (
+              <div className="mt-3 pt-3 border-t border-border">
                 <button
                   type="button"
-                  className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-1 pointer-coarse:min-h-11"
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 pointer-coarse:min-h-11"
                   aria-expanded={showPromptId === "latest"}
-                  onClick={() =>
-                    setShowPromptId(prev =>
-                      prev === "latest" ? null : "latest",
-                    )
-                  }
+                  onClick={() => handleTogglePrompt("latest")}
                 >
                   {showPromptId === "latest" ? "▼" : "▶"}
                   プロンプトを表示
                 </button>
                 {showPromptId === "latest" && (
-                  <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-3 mt-2 max-h-96 overflow-y-auto">
-                    <pre className="text-xs text-zinc-400 whitespace-pre-wrap font-mono">
-                      {latestResult.prompt}
+                  <div className="bg-background border border-border rounded-lg p-3 mt-2 max-h-96 overflow-y-auto">
+                    <pre className="text-xs text-muted-foreground whitespace-pre-wrap wrap-anywhere tabular-nums">
+                      {failedPromptId === latestResult.id
+                        ? "プロンプトの読み込みに失敗しました．"
+                        : (prompts[latestResult.id] ?? "読み込み中...")}
                     </pre>
                   </div>
                 )}
@@ -227,21 +215,19 @@ const AnalysisContent = () => {
       {/* ── 分析履歴 ───────────────────────────────── */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-medium text-zinc-200">
-            分析履歴
-          </CardTitle>
+          <CardTitle>分析履歴</CardTitle>
         </CardHeader>
         <CardContent>
-          {isInitialLoading ? (
+          {history === null ? (
             <div
               role="status"
-              className="flex items-center justify-center gap-2 py-8 text-sm text-zinc-400"
+              className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
             >
               <Loader2 className="h-4 w-4 animate-spin" />
               読み込み中...
             </div>
           ) : history.length === 0 ? (
-            <div className="text-sm text-zinc-400 text-center py-8">
+            <div className="text-sm text-muted-foreground text-center py-8">
               分析履歴はありません．「分析を実行」から初めてください．
             </div>
           ) : (
@@ -254,8 +240,8 @@ const AnalysisContent = () => {
                     key={result.id}
                     className={`border rounded-lg overflow-hidden transition-colors ${
                       isOpen
-                        ? "border-zinc-700 bg-zinc-800/50"
-                        : "border-zinc-800 hover:bg-zinc-900/50"
+                        ? "border-border bg-muted/50"
+                        : "border-border hover:bg-muted"
                     }`}
                   >
                     <div className="w-full flex items-center gap-2 px-4 py-3 text-left">
@@ -268,25 +254,25 @@ const AnalysisContent = () => {
                         onClick={() => handleToggleExpand(result.id)}
                       >
                         <span className="flex items-center gap-3 min-w-0">
-                          <Calendar className="h-4 w-4 text-zinc-500 shrink-0" />
+                          <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
                           <span className="block min-w-0">
-                            <span className="text-sm font-medium text-zinc-200">
+                            <span className="text-sm font-medium text-foreground">
                               {formatJSTDateTime(result.analysisDate)}
                             </span>
                             {/* 失敗した分析は本文が空なので，文字数ではなく失敗と出す (ANA-5) */}
-                            <span className="block text-xs text-zinc-400 truncate">
+                            <span className="block text-xs text-muted-foreground truncate">
                               {result.status === "FAILED"
                                 ? "失敗（開くと理由を表示）"
-                                : `${result.content.length}文字`}
+                                : `${result.contentLength}文字`}
                             </span>
                           </span>
                         </span>
                         {result.status === "COMPLETED" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                         ) : result.status === "FAILED" ? (
-                          <XCircle className="h-4 w-4 text-red-500 shrink-0" />
+                          <XCircle className="h-4 w-4 text-danger shrink-0" />
                         ) : (
-                          <Loader2 className="h-4 w-4 animate-spin text-blue-500 shrink-0" />
+                          <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
                         )}
                       </button>
                       {/* 削除すると戻せないので，押しただけで消さずに確認を挟む (ANA-2) */}
@@ -295,7 +281,7 @@ const AnalysisContent = () => {
                           <button
                             type="button"
                             disabled={deletingId === result.id}
-                            className="p-2 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer shrink-0 pointer-coarse:p-3.5"
+                            className="p-2 text-muted-foreground hover:text-danger transition-colors cursor-pointer shrink-0 pointer-coarse:p-3.5"
                             aria-label={`分析結果を削除（${formatJSTDateTime(
                               result.analysisDate,
                             )}）`}
@@ -314,32 +300,25 @@ const AnalysisContent = () => {
                       </DeleteConfirmDialog>
                     </div>
 
-                    {isOpen && result.status === "COMPLETED" && (
-                      <div className="px-4 pb-4 border-t border-zinc-800 pt-3">
-                        <div className="prose prose-sm prose-invert max-w-none prose-headings:text-zinc-200 prose-h2:text-base prose-h3:text-sm prose-strong:text-zinc-100 prose-code:text-zinc-300 prose-code:bg-zinc-800 prose-code:rounded prose-code:px-1 prose-pre:bg-zinc-900 prose-a:text-blue-400">
-                          <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={markdownComponents}
-                          >
-                            {result.content}
-                          </ReactMarkdown>
-                        </div>
-                      </div>
-                    )}
-
-                    {isOpen && result.status === "FAILED" && (
-                      <div className="px-4 pb-4 border-t border-zinc-800 pt-3">
-                        <div className="text-sm text-red-400 bg-red-950/20 border border-red-900/30 rounded-lg p-3">
-                          {result.error}
-                        </div>
+                    {isOpen && (
+                      <div className="px-4 pb-4 border-t border-border pt-3">
+                        {result.id === latestResult?.id ? (
+                          latestBody
+                        ) : result.id in bodies ? (
+                          bodies[result.id]
+                        ) : failedBodyId === result.id ? (
+                          "分析結果の読み込みに失敗しました．"
+                        ) : (
+                          <div role="status">読み込み中...</div>
+                        )}
                       </div>
                     )}
 
                     {isOpen && (
-                      <div className="px-4 pb-4 border-t border-zinc-800 pt-3">
+                      <div className="px-4 pb-4 border-t border-border pt-3">
                         <button
                           type="button"
-                          className="text-xs text-zinc-400 hover:text-zinc-200 transition-colors mb-2 flex items-center gap-1 pointer-coarse:min-h-11"
+                          className="text-xs text-muted-foreground hover:text-foreground transition-colors mb-2 flex items-center gap-1 pointer-coarse:min-h-11"
                           aria-expanded={showPromptId === result.id}
                           onClick={() => handleTogglePrompt(result.id)}
                         >
@@ -347,9 +326,13 @@ const AnalysisContent = () => {
                           プロンプトを表示
                         </button>
                         {showPromptId === result.id && (
-                          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-3 max-h-96 overflow-y-auto">
-                            <pre className="text-xs text-zinc-400 whitespace-pre-wrap font-mono">
-                              {result.prompt || "(プロンプトなし)"}
+                          <div className="bg-background border border-border rounded-lg p-3 max-h-96 overflow-y-auto">
+                            <pre className="text-xs text-muted-foreground whitespace-pre-wrap wrap-anywhere tabular-nums">
+                              {failedPromptId === result.id
+                                ? "プロンプトの読み込みに失敗しました．"
+                                : result.id in prompts
+                                  ? prompts[result.id] || "(プロンプトなし)"
+                                  : "読み込み中..."}
                             </pre>
                           </div>
                         )}
@@ -364,6 +347,4 @@ const AnalysisContent = () => {
       </Card>
     </div>
   );
-};
-
-export { AnalysisContent };
+}

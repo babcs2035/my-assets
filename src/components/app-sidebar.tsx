@@ -4,15 +4,16 @@ import {
   ArrowDownUp,
   ArrowLeftRight,
   Building2,
+  FileText,
   LayoutDashboard,
   Settings,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type * as React from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ComponentProps, useEffect } from "react";
+import type { getSyncStatusView } from "@/actions/system";
 import { SyncStatus } from "@/components/sync-status";
 import {
   Sidebar,
@@ -57,7 +58,7 @@ const navItems = [
   {
     href: "/analysis",
     label: "分析",
-    icon: Sparkles,
+    icon: FileText,
   },
   {
     href: "/settings",
@@ -70,8 +71,28 @@ const navItems = [
  * アプリケーションの共通サイドバーコンポーネントである．
  * ナビゲーションおよび同期状態 (SyncStatus) を表示する．
  */
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({
+  initialSyncStatus,
+  ...props
+}: ComponentProps<typeof Sidebar> & {
+  initialSyncStatus: Awaited<ReturnType<typeof getSyncStatusView>>;
+}): React.JSX.Element {
   const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    let pendingFrame = 0;
+    // 戻る・進むで保存済みの画面を再利用した場合は，編集後の最新データを取得する．
+    const refreshHistory = () => {
+      cancelAnimationFrame(pendingFrame);
+      pendingFrame = requestAnimationFrame(() => router.refresh());
+    };
+    window.addEventListener("popstate", refreshHistory);
+    return () => {
+      cancelAnimationFrame(pendingFrame);
+      window.removeEventListener("popstate", refreshHistory);
+    };
+  }, [router]);
   const basePath = "/my-assets";
 
   /**
@@ -81,14 +102,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const isActive = (href: string) => isNavHrefActive(pathname, href);
 
   return (
-    <Sidebar collapsible="icon" {...props} className="border-r-0">
+    <Sidebar collapsible="icon" {...props}>
       {/* サイドバーヘッダー部分 */}
-      <SidebarHeader>
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-3 pr-14 lg:pr-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg">
+                <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-md">
                   <Image
                     src={`${basePath}/icon.svg`}
                     // 隣に同じ名前の文字があるので，読み上げが二重にならないよう飾りとして扱う
@@ -98,7 +119,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     className="size-8"
                   />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid flex-1 text-left text-base leading-tight">
                   <span className="truncate font-semibold">My Assets</span>
                 </div>
               </Link>
@@ -108,29 +129,34 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       {/* ナビゲーションメニューエリア */}
-      <SidebarContent>
-        <SidebarMenu>
-          {navItems.map(item => (
-            <SidebarMenuItem key={item.href}>
-              <SidebarMenuButton
-                asChild
-                isActive={isActive(item.href)}
-                tooltip={item.label}
-              >
-                <Link href={item.href}>
-                  <item.icon />
-                  <span>{item.label}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
+      <SidebarContent className="px-3 py-3 group-data-[collapsible=icon]:px-2">
+        <nav aria-label="メインナビゲーション">
+          <SidebarMenu>
+            {navItems.map(item => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActive(item.href)}
+                  tooltip={item.label}
+                >
+                  <Link
+                    href={item.href}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </nav>
       </SidebarContent>
 
       {/* サイドバーフッター部分：同期状態を表示する． */}
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border">
         <div className="p-2">
-          <SyncStatus />
+          <SyncStatus initialStatus={initialSyncStatus} />
         </div>
       </SidebarFooter>
     </Sidebar>

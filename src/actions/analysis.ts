@@ -1,6 +1,7 @@
 "use server";
 
-import type { AssetAnalysis } from "@prisma/client";
+import { type AssetAnalysis, Prisma } from "@prisma/client";
+import { getMonthlyIncomeExpense } from "@/actions/income-expense";
 import {
   describeLlamaRequestError,
   LlamaResponseFormatError,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/llama-server";
 import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { getTransactionTotals } from "@/lib/transaction-totals";
 import {
   assetTypeLabel,
   formatCurrency,
@@ -56,95 +58,70 @@ export async function runAssetAnalysis() {
   try {
     // ── 1. 資産データの取得 ──────────────────────────────
 
-    // 現在の残高（メインアカウント名・サブアカウント名・資産タイプ含む）
-    const subAccounts = await prisma.subAccount.findMany({
-      where: { isHidden: false },
-      include: {
-        mainAccount: { select: { label: true } },
-        holdings: true,
-      },
-      orderBy: { sortOrder: "asc" },
-    });
-
-    // 直近 30 日の残高推移（UTC で計算し TZ に依存しない）
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 30);
-
-    const balanceHistories = await prisma.balanceHistory.findMany({
-      where: {
-        subAccount: { isHidden: false },
-        date: { gte: thirtyDaysAgo, lte: now },
-      },
-      orderBy: { date: "asc" },
-    });
-
-    // 保有銘柄一覧
-    const holdings = await prisma.holding.findMany({
-      where: { subAccount: { isHidden: false } },
-      include: {
-        subAccount: {
-          include: {
-            mainAccount: { select: { label: true } },
-          },
-        },
-      },
-    });
-
-    // 今月の収支（カテゴリ情報付き）
-    // JST の年月から月窓を組む（TZ 非依存．保存日付は JST 日付の UTC 0 時）
     const jstNow = formatJSTDate(now);
     const curYear = Number(jstNow.slice(0, 4));
     const curMonth = Number(jstNow.slice(5, 7));
     const currentMonth = new Date(Date.UTC(curYear, curMonth - 1, 1));
-    const nextMonth = new Date(
-      Date.UTC(curMonth === 12 ? curYear + 1 : curYear, curMonth % 12, 1),
-    );
+    const prevMonthStart = new Date(Date.UTC(curYear, curMonth - 2, 1));
 
-    const currentMonthTransactions = await prisma.transaction.findMany({
-      where: {
-        date: { gte: currentMonth, lt: nextMonth },
-        subAccount: { isHidden: false },
-        isTransfer: false,
-      },
-      include: {
-        subCategory: { include: { mainCategory: true } },
-      },
-    });
-
-    // 先月の収支（比較用）
-    const prevMonthStart = new Date(
-      Date.UTC(curMonth === 1 ? curYear - 1 : curYear, (curMonth + 10) % 12, 1),
-    );
-    const prevMonthEnd = new Date(currentMonth);
-
-    const prevMonthTransactions = await prisma.transaction.findMany({
-      where: {
-        date: { gte: prevMonthStart, lt: prevMonthEnd },
-        subAccount: { isHidden: false },
-        isTransfer: false,
-      },
-      include: {
-        subCategory: { include: { mainCategory: true } },
-      },
-    });
-
-    // 過去 30 日間の入出金明細
-    const past30DaysTransactions = await prisma.transaction.findMany({
-      where: {
-        date: { gte: thirtyDaysAgo, lte: now },
-        subAccount: { isHidden: false },
-        isTransfer: false,
-      },
-      include: {
-        subCategory: { include: { mainCategory: true } },
-        subAccount: {
-          include: {
-            mainAccount: { select: { label: true } },
+    const [
+      subAccounts,
+      balanceHistories,
+      holdings,
+      currentMonthTotals,
+      [prevMonthTotals],
+      past30DaysTransactions,
+    ] = await Promise.all([
+      prisma.subAccount.findMany({
+        where: { isHidden: false },
+        include: { mainAccount: { select: { label: true } } },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.balanceHistory.findMany({
+        where: {
+          subAccount: { isHidden: false },
+          date: { gte: thirtyDaysAgo, lte: now },
+        },
+        select: { date: true, balance: true },
+        orderBy: { date: "asc" },
+      }),
+      prisma.holding.findMany({
+        where: { subAccount: { isHidden: false } },
+        include: {
+          subAccount: { include: { mainAccount: { select: { label: true } } } },
+        },
+      }),
+      getMonthlyIncomeExpense(curYear, curMonth),
+      getTransactionTotals("month", {
+        start: prevMonthStart,
+        end: currentMonth,
+      }),
+      prisma.transaction.findMany({
+        where: {
+          date: { gte: thirtyDaysAgo, lte: now },
+          subAccount: { isHidden: false },
+          isTransfer: false,
+        },
+        select: {
+          date: true,
+          amount: true,
+          desc: true,
+          subCategory: {
+            select: { name: true, mainCategory: { select: { name: true } } },
+          },
+          subAccount: {
+            select: {
+              currentName: true,
+              mainAccount: { select: { label: true } },
+            },
           },
         },
-      },
-      orderBy: { date: "desc" },
-    });
+        orderBy: [{ date: "desc" }, { id: "asc" }],
+        take: 30,
+      }),
+    ]);
 
     // 直近 30 日の資産合計の推移を計算
     const dailyTotals: Record<string, number> = {};
@@ -203,46 +180,23 @@ export async function runAssetAnalysis() {
             .join("\n\n")
         : "・未投資";
 
-    // 今月の収支（カテゴリ別内訳付き）
-    const totalIncome = currentMonthTransactions
-      .filter(t => t.amount > 0)
-      .reduce((sum, t) => sum + t.amount, 0);
-    const totalExpense = currentMonthTransactions
-      .filter(t => t.amount < 0)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-    const incomeByCategory: Record<string, number> = {};
-    for (const t of currentMonthTransactions) {
-      if (t.amount > 0) {
-        const key = t.subCategory
-          ? `${t.subCategory.mainCategory.name}/${t.subCategory.name}`
-          : "未分類";
-        incomeByCategory[key] = (incomeByCategory[key] ?? 0) + t.amount;
-      }
-    }
-
-    const expenseByCategory: Record<string, number> = {};
-    for (const t of currentMonthTransactions) {
-      if (t.amount < 0) {
-        const key = t.subCategory
-          ? `${t.subCategory.mainCategory.name}/${t.subCategory.name}`
-          : "未分類";
-        expenseByCategory[key] =
-          (expenseByCategory[key] ?? 0) + Math.abs(t.amount);
-      }
-    }
-
-    // 先月の収支
-    const prevMonthIncome = prevMonthTransactions
-      .filter(t => t.amount > 0)
-      .reduce((sum, t) => sum + t.amount, 0);
-    const prevMonthExpense = prevMonthTransactions
-      .filter(t => t.amount < 0)
-      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+    const { totalIncome, totalExpense } = currentMonthTotals;
+    const incomeByCategory = Object.fromEntries(
+      currentMonthTotals.incomeByCategory.map(({ name, amount }) => [
+        name,
+        amount,
+      ]),
+    );
+    const expenseByCategory = Object.fromEntries(
+      currentMonthTotals.expenseByCategory
+        .filter(({ amount }) => amount !== 0)
+        .map(({ name, amount }) => [name, amount]),
+    );
+    const prevMonthIncome = prevMonthTotals?.income ?? 0;
+    const prevMonthExpense = prevMonthTotals?.expense ?? 0;
 
     // 過去 30 日間の入出金明細（カテゴリ付き）
     const recentTransactions = past30DaysTransactions
-      .slice(0, 30)
       .map(
         t =>
           `・${t.date.toISOString().slice(0, 10)} | ${t.subAccount.mainAccount.label} / ${t.subAccount.currentName} | ${formatCurrency(t.amount)} | ${t.subCategory ? `${t.subCategory.mainCategory.name}/${t.subCategory.name}` : "未分類"} | ${t.desc}`,
@@ -546,4 +500,29 @@ export async function deleteAnalysisResult(id: string) {
       error: "すでに削除されたか，データベースに接続できません．",
     };
   }
+}
+
+export type AnalysisSummary = Pick<
+  AssetAnalysis,
+  "id" | "status" | "analysisDate"
+> & {
+  contentLength: number;
+  hasContent: boolean;
+  hasError: boolean;
+  hasPrompt: boolean;
+};
+
+/** 履歴の表示に必要な列だけを取得する．文字数は JavaScript の UTF-16 と一致させる． */
+export async function getAnalysisSummaries(): Promise<AnalysisSummary[]> {
+  return prisma.$queryRaw<AnalysisSummary[]>(Prisma.sql`
+    SELECT id, status::text AS status, "analysisDate",
+      char_length(content) + regexp_count(content, '[' || chr(65536) || '-' || chr(1114111) || ']') AS "contentLength",
+      content <> '' AS "hasContent",
+      COALESCE(error <> '', false) AS "hasError",
+      COALESCE(prompt <> '', false) AS "hasPrompt"
+    FROM "AssetAnalysis"
+    WHERE status <> 'PENDING'
+    ORDER BY "createdAt" DESC, id ASC
+    LIMIT 20
+  `);
 }

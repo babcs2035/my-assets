@@ -1,8 +1,15 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import logger from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { syncLockStaleBefore } from "@/lib/sync-lock";
+import {
+  formatJSTDate,
+  formatJSTDateTime,
+  nowJST,
+  retrieveTodaySyncTimeJST,
+} from "@/lib/utils";
 
 /**
  * 最後に同期が実行された Provider の情報を取得する関数である．
@@ -13,45 +20,33 @@ import { syncLockStaleBefore } from "@/lib/sync-lock";
 export async function getLastSyncInfo() {
   // sync-status.tsx が開いているタブごとに 60 秒おきに呼ぶため，info だとログが増え続ける
   logger.debug("🕒 Fetching last sync info from providers...");
-  const syncingProvider = await prisma.provider.findFirst({
-    where: {
-      lastSyncAt: { gte: syncLockStaleBefore() },
-      lastSyncSuccess: null,
-      isActive: true,
-    },
-    orderBy: { lastSyncAt: "desc" },
-    select: {
-      lastSyncAt: true,
-      lastSyncSuccess: true,
-      name: true,
-    },
-  });
+  const [provider] = await prisma.$queryRaw<
+    Array<{
+      lastSyncAt: Date;
+      lastSyncSuccess: boolean | null;
+      name: string;
+      syncing: boolean;
+    }>
+  >(Prisma.sql`
+    SELECT "lastSyncAt", "lastSyncSuccess", name,
+      "lastSyncSuccess" IS NULL AND "lastSyncAt" >= ${syncLockStaleBefore()} AS syncing
+    FROM "Provider"
+    WHERE "isActive" AND "lastSyncAt" IS NOT NULL
+    ORDER BY syncing DESC, ("lastSyncSuccess" IS NOT TRUE) DESC, "lastSyncAt" DESC
+    LIMIT 1
+  `);
 
-  if (syncingProvider?.lastSyncAt) {
-    return {
-      date: syncingProvider.lastSyncAt,
-      success: null,
-      status: "syncing" as const,
-      providerName: syncingProvider.name,
-    };
+  if (!provider) {
+    return null;
   }
 
-  const providers = await prisma.provider.findMany({
-    where: { lastSyncAt: { not: null }, isActive: true },
-    orderBy: { lastSyncAt: "desc" },
-    select: {
-      lastSyncAt: true,
-      lastSyncSuccess: true,
-      name: true,
-    },
-  });
-
-  // 最新の 1 件だけを見ると，A が失敗したあとに B が成功したとき A の失敗が見えなくなる．
-  // 最新の結果が失敗のプロバイダーが 1 つでもあれば，そちらを返す
-  const provider = providers.find(p => !p.lastSyncSuccess) ?? providers.at(0);
-
-  if (!provider?.lastSyncAt) {
-    return null;
+  if (provider.syncing) {
+    return {
+      date: provider.lastSyncAt,
+      success: null,
+      status: "syncing" as const,
+      providerName: provider.name,
+    };
   }
 
   return {
@@ -62,4 +57,33 @@ export async function getLastSyncInfo() {
       : ("error" as const),
     providerName: provider.name,
   };
+}
+
+/** 同期状態と表示文言を同じ JST 基準で生成する． */
+export async function getSyncStatusView(): Promise<{
+  status: "idle" | "syncing" | "success" | "error" | "stale";
+  text: string;
+}> {
+  try {
+    const info = await getLastSyncInfo();
+    if (!info) return { status: "idle", text: "未実行" };
+    if (info.success === null) return { status: "syncing", text: "同期中" };
+
+    const time = formatJSTDateTime(info.date);
+    if (!info.success) return { status: "error", text: `${time} 失敗` };
+    const now = nowJST();
+    const scheduledTime = retrieveTodaySyncTimeJST();
+    if (now >= scheduledTime && info.date < scheduledTime) {
+      return { status: "stale", text: `未同期（前回 ${time}）` };
+    }
+
+    return {
+      status:
+        formatJSTDate(now) === formatJSTDate(info.date) ? "success" : "idle",
+      text: `${time} 完了`,
+    };
+  } catch (error) {
+    logger.error({ err: error }, "Failed to read the sync status.");
+    return { status: "error", text: "エラー" };
+  }
 }

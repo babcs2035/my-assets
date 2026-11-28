@@ -2,6 +2,7 @@
 // Server Actions では revalidatePath を直接呼ばず，このモジュールの関数を用いる．
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 /**
  * 再検証対象となるページのパスを一元管理する定数である．
@@ -14,12 +15,19 @@ const PAGE_PATHS = {
   transactions: "/transactions",
 } as const;
 
+/** 表示中の画面は操作元が更新するため，応答後に他のページの再検証を行う． */
+function revalidateAfterResponse(...paths: string[]): void {
+  after(() => {
+    for (const path of paths) revalidatePath(path);
+  });
+}
+
 /**
  * 設定ページだけを再検証する関数である．
  * 並び順やルールの編集のように，設定画面の表示にしか影響しない変更で用いる．
  */
 export function revalidateSettingsPage(): void {
-  revalidatePath(PAGE_PATHS.settings);
+  revalidateAfterResponse(PAGE_PATHS.settings);
 }
 
 /**
@@ -27,7 +35,7 @@ export function revalidateSettingsPage(): void {
  * 取引の分類や振替の紐付けのように，取引一覧にしか影響しない変更で用いる．
  */
 export function revalidateTransactionsPage(): void {
-  revalidatePath(PAGE_PATHS.transactions);
+  revalidateAfterResponse(PAGE_PATHS.transactions);
 }
 
 /**
@@ -36,7 +44,7 @@ export function revalidateTransactionsPage(): void {
  * リテラルのパスを渡すため，口座詳細ページ (/accounts/[id]) は再検証されない．
  */
 export function revalidateAccountsPage(): void {
-  revalidatePath(PAGE_PATHS.accounts);
+  revalidateAfterResponse(PAGE_PATHS.accounts);
 }
 
 /**
@@ -45,7 +53,7 @@ export function revalidateAccountsPage(): void {
  * ルートパターンと type を渡すと全口座の詳細ページが対象になるため，その方法は用いない．
  */
 export function revalidateAccountDetailPage(mainAccountId: string): void {
-  revalidatePath(`${PAGE_PATHS.accounts}/${mainAccountId}`);
+  revalidateAfterResponse(`${PAGE_PATHS.accounts}/${mainAccountId}`);
 }
 
 /**
@@ -54,8 +62,7 @@ export function revalidateAccountDetailPage(mainAccountId: string): void {
  * 取引一覧の表示にも反映される変更で用いる．
  */
 export function revalidateSettingsAndTransactionPages(): void {
-  revalidatePath(PAGE_PATHS.settings);
-  revalidatePath(PAGE_PATHS.transactions);
+  revalidateAfterResponse(PAGE_PATHS.settings, PAGE_PATHS.transactions);
 }
 
 /**
@@ -63,8 +70,7 @@ export function revalidateSettingsAndTransactionPages(): void {
  * 口座の増減や残高の変化がダッシュボードの集計にも影響する変更で用いる．
  */
 export function revalidateAccountAndDashboardPages(): void {
-  revalidatePath(PAGE_PATHS.accounts);
-  revalidatePath(PAGE_PATHS.dashboard);
+  revalidateAfterResponse(PAGE_PATHS.accounts, PAGE_PATHS.dashboard);
 }
 
 /**
@@ -73,6 +79,5 @@ export function revalidateAccountAndDashboardPages(): void {
  * ダッシュボードの資産表示にも影響する変更で用いる．
  */
 export function revalidateSettingsAndDashboardPages(): void {
-  revalidatePath(PAGE_PATHS.settings);
-  revalidatePath(PAGE_PATHS.dashboard);
+  revalidateAfterResponse(PAGE_PATHS.settings, PAGE_PATHS.dashboard);
 }

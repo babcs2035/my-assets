@@ -7,8 +7,8 @@ import {
   Minus,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { getLastSyncInfo } from "@/actions/system";
+import { useEffect, useEffectEvent, useState } from "react";
+import { getSyncStatusView } from "@/actions/system";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
   Tooltip,
@@ -16,13 +16,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  cn,
-  formatJSTDate,
-  formatJSTDateTime,
-  nowJST,
-  retrieveTodaySyncTimeJST,
-} from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 /**
  * 同期状態の型定義である．
@@ -35,70 +29,47 @@ type SyncState = "idle" | "syncing" | "success" | "error" | "aborted" | "stale";
  * システムの同期状態を表示するコンポーネントである．
  * サイドバー内に配置され，最終同期時刻や現在のステータスをアイコンとテキストで示す．
  */
-export function SyncStatus() {
-  const [status, setStatus] = useState<SyncState>("idle");
-  const [lastSyncText, setLastSyncText] = useState<string>("--:--");
+export function SyncStatus({
+  initialStatus,
+}: {
+  initialStatus: Awaited<ReturnType<typeof getSyncStatusView>>;
+}): React.JSX.Element {
+  const [status, setStatus] = useState<SyncState>(initialStatus.status);
+  const [lastSyncText, setLastSyncText] = useState(initialStatus.text);
   const { expanded, isMobile } = useSidebar();
+  const isSyncing = useEffectEvent(() => status === "syncing");
 
   useEffect(() => {
-    /**
-     * 最新の同期状態を取得し，ステータスを更新する関数である．
-     */
-    const checkSync = async () => {
-      // 404 画面ではルートが存在しないため，サーバーアクションの POST が 404 になる．
-      // ブラウザが「Failed to load resource: 404」をコンソールに出力するため，
-      // not-found.tsx が付けた data 属性を検知したらポーリングをスキップする．
-      // checkSync 先頭で判定することで，通常画面から 404 へ遷移した後も
-      // 既に始まっている interval ポーリングを止めることができる．
-      if (document.querySelector("[data-myassets-not-found]")) {
+    let active = true;
+    let checking = false;
+    let lastCheckedAt = Date.now();
+
+    /** 画面を表示している間だけ同期状態を問い合わせる． */
+    async function checkSync(): Promise<void> {
+      if (
+        checking ||
+        document.hidden ||
+        document.querySelector("[data-myassets-not-found]")
+      )
         return;
-      }
+      checking = true;
+      lastCheckedAt = Date.now();
       try {
-        const info = await getLastSyncInfo();
-        const now = nowJST();
-
-        if (!info) {
-          setStatus("idle");
-          setLastSyncText("未実行");
-          return;
+        const view = await getSyncStatusView();
+        if (active) {
+          setStatus(view.status);
+          setLastSyncText(view.text);
         }
-
-        if (info.success === null) {
-          setStatus("syncing");
-          setLastSyncText("同期中");
-          return;
-        }
-
-        // 同期中かどうかはサーバーのロック（success === null）だけで判定する．
-        // 以前は 08:00〜08:09 を時刻だけで「実行中」とし，サーバーが止まっていても表示していた (DASH-11)
-        const lastSyncAt = new Date(info.date);
-        const lastDateTimeStr = formatJSTDateTime(lastSyncAt);
-
-        if (!info.success) {
+      } catch (error) {
+        console.error("Failed to refresh the sync status.", error);
+        if (active) {
           setStatus("error");
-          setLastSyncText(`${lastDateTimeStr} 失敗`);
-          return;
+          setLastSyncText("エラー");
         }
-
-        // 今日の自動同期の時刻を過ぎてもそれ以降の同期がなければ，画面の数字は前日以前のままである．
-        // 灰色の「完了」だと気付けないので，別の状態として示す
-        const todaySyncTime = retrieveTodaySyncTimeJST();
-        if (now >= todaySyncTime && lastSyncAt < todaySyncTime) {
-          setStatus("stale");
-          setLastSyncText(`未同期（前回 ${lastDateTimeStr}）`);
-          return;
-        }
-
-        const isToday = formatJSTDate(now) === formatJSTDate(lastSyncAt);
-        setStatus(isToday ? "success" : "idle");
-        setLastSyncText(`${lastDateTimeStr} 完了`);
-      } catch {
-        setStatus("error");
-        setLastSyncText("エラー");
+      } finally {
+        checking = false;
       }
-    };
-
-    checkSync();
+    }
 
     const handleProviderSyncStatus = (event: Event) => {
       const customEvent = event as CustomEvent<{ status?: SyncState }>;
@@ -129,10 +100,17 @@ export function SyncStatus() {
 
     window.addEventListener("provider-sync-status", handleProviderSyncStatus);
 
-    // 1 分ごとに同期状態を再確認する．
-    const interval = setInterval(checkSync, 60000);
+    document.addEventListener("visibilitychange", checkSync);
+    const POLL_INTERVAL_MS = 60_000;
+    const SYNCING_POLL_INTERVAL_MS = 5_000;
+    const interval = setInterval(() => {
+      if (isSyncing() || Date.now() - lastCheckedAt >= POLL_INTERVAL_MS)
+        void checkSync();
+    }, SYNCING_POLL_INTERVAL_MS);
     return () => {
+      active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", checkSync);
       window.removeEventListener(
         "provider-sync-status",
         handleProviderSyncStatus,
@@ -145,21 +123,21 @@ export function SyncStatus() {
    */
   const getStatusIcon = () => {
     if (status === "syncing") {
-      return <Loader2 className="h-4 w-4 animate-spin text-blue-500" />;
+      return <Loader2 className="h-4 w-4 animate-spin text-primary" />;
     }
     if (status === "success") {
-      return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
+      return <CheckCircle2 className="h-4 w-4 text-success" />;
     }
     if (status === "error") {
-      return <XCircle className="h-4 w-4 text-red-500" />;
+      return <XCircle className="h-4 w-4 text-danger" />;
     }
     if (status === "aborted") {
-      return <Minus className="h-4 w-4 text-zinc-400" />;
+      return <Minus className="h-4 w-4 text-muted-foreground" />;
     }
     if (status === "stale") {
-      return <AlertCircle className="h-4 w-4 text-amber-500" />;
+      return <AlertCircle className="h-4 w-4 text-warning" />;
     }
-    return <CheckCircle2 className="h-4 w-4 text-zinc-500" />;
+    return <CheckCircle2 className="h-4 w-4 text-muted-foreground" />;
   };
 
   /**
@@ -167,21 +145,21 @@ export function SyncStatus() {
    */
   const getStatusColor = () => {
     if (status === "syncing") {
-      return "border-blue-500/30 bg-blue-500/10 text-blue-400";
+      return "border-primary/30 bg-primary/10 text-primary";
     }
     if (status === "success") {
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
+      return "border-success/30 bg-success/10 text-success";
     }
     if (status === "error") {
-      return "border-red-500/30 bg-red-500/10 text-red-400";
+      return "border-danger/30 bg-danger/10 text-danger";
     }
     if (status === "aborted") {
-      return "border-zinc-700 bg-zinc-800/50 text-zinc-300";
+      return "border-border bg-muted/50 text-secondary-foreground";
     }
     if (status === "stale") {
-      return "border-amber-500/30 bg-amber-500/10 text-amber-400";
+      return "border-warning/30 bg-warning/10 text-warning";
     }
-    return "border-zinc-800 bg-zinc-900/50 text-zinc-400";
+    return "border-border bg-muted text-muted-foreground";
   };
 
   // サイドバーが閉じられている ( collapsed ) 時の表示内容である．
@@ -202,7 +180,7 @@ export function SyncStatus() {
             </TooltipTrigger>
             <TooltipContent
               side="right"
-              className="bg-zinc-900 border-zinc-800 text-zinc-50"
+              className="bg-card border-border text-foreground"
             >
               <p className="text-xs font-medium">同期: {lastSyncText}</p>
             </TooltipContent>
@@ -226,7 +204,7 @@ export function SyncStatus() {
         <span className="font-medium">同期ステータス</span>
         <div className="flex items-center gap-1.5">
           {getStatusIcon()}
-          <span className="font-mono font-medium">{lastSyncText}</span>
+          <span className="tabular-nums font-medium">{lastSyncText}</span>
         </div>
       </div>
     </div>
