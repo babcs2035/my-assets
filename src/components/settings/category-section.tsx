@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   ChevronRight,
   Download,
@@ -63,6 +61,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReorderMenu } from "@/components/ui/reorder-menu";
 import {
   Select,
   SelectContent,
@@ -440,18 +439,18 @@ export function CategorySection({
     saveMainCategoryOrder(currentType, targetItems);
   };
 
-  // HTML5 DnD はタッチでもキーボードでも動かないため，ボタンでも 1 つずつ動かせるようにする (SET-8)
+  /** 同じ収支区分のメインカテゴリーを指定位置へ移動する． */
   const moveMainCategory = (
     type: "INCOME" | "EXPENSE",
     index: number,
-    offset: -1 | 1,
+    target: number,
   ) => {
     const items = [
       ...(type === "EXPENSE" ? expenseCategoryItems : incomeCategoryItems),
     ];
-    const target = index + offset;
     if (target < 0 || target >= items.length) return;
-    [items[index], items[target]] = [items[target], items[index]];
+    const [item] = items.splice(index, 1);
+    items.splice(target, 0, item);
     saveMainCategoryOrder(type, items);
   };
 
@@ -543,16 +542,17 @@ export function CategorySection({
     saveSubCategoryOrder(parentType, mainCategoryId, parent.subCategories);
   };
 
+  /** 同じ親カテゴリーのサブカテゴリーを指定位置へ移動する． */
   const moveSubCategory = (
     parentType: "INCOME" | "EXPENSE",
     parent: Category,
     index: number,
-    offset: -1 | 1,
+    target: number,
   ) => {
     const subItems = [...parent.subCategories];
-    const target = index + offset;
     if (target < 0 || target >= subItems.length) return;
-    [subItems[index], subItems[target]] = [subItems[target], subItems[index]];
+    const [item] = subItems.splice(index, 1);
+    subItems.splice(target, 0, item);
     saveSubCategoryOrder(parentType, parent.id, subItems);
   };
 
@@ -608,26 +608,13 @@ export function CategorySection({
               </Badge>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground"
-                onClick={() => moveMainCategory(type, index, -1)}
-                disabled={isReordering || index === 0}
-                aria-label={`カテゴリー「${mc.name}」を上へ移動`}
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground"
-                onClick={() => moveMainCategory(type, index, 1)}
-                disabled={isReordering || index === cats.length - 1}
-                aria-label={`カテゴリー「${mc.name}」を下へ移動`}
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
+              <ReorderMenu
+                label={`カテゴリー「${mc.name}」の並び順を変更`}
+                index={index}
+                count={cats.length}
+                disabled={isReordering}
+                onMove={target => moveMainCategory(type, index, target)}
+              />
               <Dialog
                 open={editingMainCategory?.id === mc.id}
                 onOpenChange={open => {
@@ -736,28 +723,15 @@ export function CategorySection({
                     </span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0 ml-2">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      onClick={() => moveSubCategory(type, mc, scIndex, -1)}
-                      disabled={isReordering || scIndex === 0}
-                      aria-label={`サブカテゴリー「${sc.name}」を上へ移動`}
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      onClick={() => moveSubCategory(type, mc, scIndex, 1)}
-                      disabled={
-                        isReordering || scIndex === mc.subCategories.length - 1
+                    <ReorderMenu
+                      label={`サブカテゴリー「${sc.name}」の並び順を変更`}
+                      index={scIndex}
+                      count={mc.subCategories.length}
+                      disabled={isReordering}
+                      onMove={target =>
+                        moveSubCategory(type, mc, scIndex, target)
                       }
-                      aria-label={`サブカテゴリー「${sc.name}」を下へ移動`}
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </Button>
+                    />
                     <Dialog
                       open={editingSubCategory?.id === sc.id}
                       onOpenChange={open => {

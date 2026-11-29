@@ -1,7 +1,7 @@
 "use client";
 
 import type { AssetType, SubAccount } from "@prisma/client";
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -9,7 +9,7 @@ import {
   updateSubAccountAssetType,
   updateSubAccountHidden,
 } from "@/actions/accounts";
-import { Button } from "@/components/ui/button";
+import { ReorderMenu } from "@/components/ui/reorder-menu";
 import {
   Select,
   SelectContent,
@@ -131,12 +131,12 @@ export function AccountSubAccountManager({
     saveSubAccountOrder(items);
   };
 
-  // HTML5 DnD はタッチでもキーボードでも動かないため，ボタンでも 1 つずつ動かせるようにする (ACC-11)
-  const moveSubAccount = (index: number, offset: -1 | 1) => {
-    const target = index + offset;
+  /** 指定位置へ子口座を移動する． */
+  const moveSubAccount = (index: number, target: number): void => {
     if (target < 0 || target >= items.length) return;
     const newItems = [...items];
-    [newItems[index], newItems[target]] = [newItems[target], newItems[index]];
+    const [item] = newItems.splice(index, 1);
+    newItems.splice(target, 0, item);
     saveSubAccountOrder(newItems);
   };
 
@@ -197,26 +197,13 @@ export function AccountSubAccountManager({
 
           {/* モバイルではコントロールを 2 行目に折り返す（口座名の表示幅確保） */}
           <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:w-auto sm:justify-end">
-            <div className="flex items-center">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => moveSubAccount(index, -1)}
-                disabled={isPending || index === 0}
-                aria-label={`${sa.currentName} を上へ移動`}
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => moveSubAccount(index, 1)}
-                disabled={isPending || index === items.length - 1}
-                aria-label={`${sa.currentName} を下へ移動`}
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-            </div>
+            <ReorderMenu
+              label={`${sa.currentName} の並び順を変更`}
+              index={index}
+              count={items.length}
+              disabled={isPending}
+              onMove={target => moveSubAccount(index, target)}
+            />
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">非表示</span>
               <Switch
