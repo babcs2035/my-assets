@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { refreshAccountOverview } from "@/actions/account-charts";
-import type { getCreditCardBillings } from "@/actions/accounts";
 import { AccountSubAccountManager } from "@/components/account-sub-account-manager";
 import { AccountBalanceChart } from "@/components/accounts/account-balance-chart";
 import { CreditCardBillingSection } from "@/components/accounts/credit-card-billing-section";
@@ -14,6 +13,7 @@ import { HoldingTrendChart } from "@/components/accounts/holding-trend-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { MonthlyBillingChart } from "@/lib/credit-card-billings";
 import { formatCurrency, formatJSTDate } from "@/lib/utils";
 
 /**
@@ -22,12 +22,12 @@ import { formatCurrency, formatJSTDate } from "@/lib/utils";
  */
 export function AccountDetailPageContent({
   initialDetails,
-  billings,
+  billingChart,
 }: {
   initialDetails: NonNullable<
     Awaited<ReturnType<typeof refreshAccountOverview>>
   >;
-  billings: Awaited<ReturnType<typeof getCreditCardBillings>>;
+  billingChart: MonthlyBillingChart;
 }): React.JSX.Element {
   const [details, setDetails] = useState(initialDetails);
   const { account, initialBalance, initialHolding } = details;
@@ -77,8 +77,9 @@ export function AccountDetailPageContent({
         />
       </div>
 
-      {/* クレジットカード請求予定 */}
-      {billings.length > 0 && <CreditCardBillingSection billings={billings} />}
+      {billingChart.points.length > 0 && (
+        <CreditCardBillingSection chart={billingChart} />
+      )}
 
       {/* 子口座一覧 */}
       <div className="space-y-4">

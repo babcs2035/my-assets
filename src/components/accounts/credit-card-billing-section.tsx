@@ -14,85 +14,28 @@ import { ChartLegendContent } from "@/components/charts/chart-legend-content";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BILLING_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
-import { formatCurrency, formatJSTDate } from "@/lib/utils";
+import type { MonthlyBillingChart } from "@/lib/credit-card-billings";
+import { formatCurrency } from "@/lib/utils";
 
-/**
- * クレジットカード請求履歴のデータ型である．
- */
-type BillingRecord = {
-  id: string;
-  billingDate: Date;
-  amount: number;
-  content: string | null;
-  subAccount: {
-    id: string;
-    currentName: string;
-  };
-};
-
-// 積み上げ棒のカラーパレット（2 色交互だと 3 枚以上のカードで色が重複するため）．
-// 赤〜黄の同系色だと隣り合うカードの境目が見分けられなかったので，色相を離す (ACC-16)
-
-/**
- * クレジットカード請求履歴セクションコンポーネントである．
- * 年月ごとの請求額をカード別の積み上げ棒グラフで可視化する．
- */
+/** 過去分を含む月別の請求額を，子口座ごとの積み上げ棒で示す． */
 export function CreditCardBillingSection({
-  billings,
+  chart,
 }: {
-  billings: BillingRecord[];
-}) {
-  if (billings.length === 0) return null;
-
-  // 年月ごとにカード別を集計
-  const monthlyMap = new Map<string, Record<string, number>>();
-  const cardNames: string[] = [];
-
-  for (const b of billings) {
-    // billingDate は JST 日付の UTC 0 時で保存されるため，
-    // formatJSTDate で TZ 非依存に "YYYY-MM" を得る（ローカル TZ の
-    // getMonth() では UTC より東の環境で前月になることがある）
-    const monthKey = formatJSTDate(b.billingDate).slice(0, 7);
-    const name = b.subAccount.currentName;
-
-    if (!monthlyMap.has(monthKey)) {
-      monthlyMap.set(monthKey, {});
-    }
-    const monthData = monthlyMap.get(monthKey) ?? {};
-    monthData[name] = (monthData[name] ?? 0) + b.amount;
-
-    if (!cardNames.includes(name)) {
-      cardNames.push(name);
-    }
-  }
-
-  // 年月でソート
-  const sortedMonths = Array.from(monthlyMap.keys()).sort();
-
-  // 値を正に変換してチャート用データを作成
-  const chartData = sortedMonths.map(month => {
-    const monthData = monthlyMap.get(month) ?? {};
-    const entry: Record<string, string | number> = { month };
-    for (const card of cardNames) {
-      // 請求額は負の値なので、グラフ上で正として表示するために符号を反転
-      entry[card] = Math.abs(monthData[card] ?? 0);
-    }
-    return entry as Record<string, string | number>;
-  });
-
-  if (chartData.length === 0) return null;
+  chart: MonthlyBillingChart;
+}): React.JSX.Element | null {
+  const { points, cards } = chart;
+  if (points.length === 0) return null;
 
   return (
     <Card>
       <CardHeader className="pb-2">
-        {/* getCreditCardBillings は請求日が今日以降のものしか返さないので「履歴」ではなく「予定」と示す (ACC-15) */}
-        <CardTitle>クレジットカード請求予定</CardTitle>
+        <CardTitle>クレジットカードの月別請求額</CardTitle>
       </CardHeader>
       <CardContent className="h-[360px] w-full p-0 pb-4 pr-4">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             aria-label="クレジットカード請求額の棒グラフ"
-            data={chartData}
+            data={points}
             margin={{ top: 10, right: 10, left: 30, bottom: 0 }}
           >
             <CartesianGrid
@@ -143,17 +86,18 @@ export function CreditCardBillingSection({
                 paddingTop: "12px",
               }}
             />
-            {cardNames.map((card, index) => (
+            {cards.map((card, index) => (
               <Bar
                 isAnimationActive={false}
-                key={card}
-                dataKey={card}
+                key={card.id}
+                name={card.name}
+                dataKey={`amounts[${JSON.stringify(card.id)}]`}
                 stackId="amount"
                 fill={BILLING_COLORS[index % BILLING_COLORS.length]}
                 strokeWidth={2}
                 radius={[
-                  index === cardNames.length - 1 ? 4 : 0,
-                  index === cardNames.length - 1 ? 4 : 0,
+                  index === cards.length - 1 ? 4 : 0,
+                  index === cards.length - 1 ? 4 : 0,
                   0,
                   0,
                 ]}

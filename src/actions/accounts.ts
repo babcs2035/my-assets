@@ -29,18 +29,16 @@ function todayJstAsUtcMidnight(): Date {
 /**
  * クレジットカードの請求履歴を取得する関数である．
  * 指定されたメイン口座に紐づく負債サブアカウントの請求データを返す．
- * 請求日が今日以降のレコードのみをフィルタリングして返す．
+ * 口座詳細の月別グラフを表示するため，過去分と予定分を取得する．
  */
 export async function getCreditCardBillings(mainAccountId: string) {
   logger.info(`📂 Fetching credit card billings for account: ${mainAccountId}`);
-  const today = todayJstAsUtcMidnight();
   return prisma.creditCardBilling.findMany({
     where: {
       subAccount: {
         mainAccountId,
         assetType: "LIABILITY",
       },
-      billingDate: { gte: today },
     },
     select: {
       id: true,

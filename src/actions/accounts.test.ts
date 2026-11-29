@@ -25,7 +25,7 @@ vi.mock("@/lib/revalidate", () => ({
   revalidateTransactionsPage: vi.fn(),
 }));
 
-import { getAccountList } from "@/actions/accounts";
+import { getAccountList, getCreditCardBillings } from "@/actions/accounts";
 
 const CARD_ACCOUNT_ID = "main-card";
 
@@ -49,6 +49,16 @@ beforeEach(() => {
       ],
     },
   ]);
+});
+
+it("口座詳細の請求グラフでは請求日を過ぎたレコードも取得対象にする", async () => {
+  mocks.findBillings.mockResolvedValue([]);
+
+  await getCreditCardBillings(CARD_ACCOUNT_ID);
+
+  expect(mocks.findBillings.mock.calls[0][0].where).toEqual({
+    subAccount: { mainAccountId: CARD_ACCOUNT_ID, assetType: "LIABILITY" },
+  });
 });
 
 describe("getAccountList", () => {

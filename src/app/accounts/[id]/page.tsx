@@ -4,6 +4,7 @@ import { cache } from "react";
 import { refreshAccountOverview } from "@/actions/account-charts";
 import { getCreditCardBillings } from "@/actions/accounts";
 import { AccountDetailPageContent } from "@/components/accounts/account-detail-page-content";
+import { buildMonthlyBillingChart } from "@/lib/credit-card-billings";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function AccountDetailPage({
       <AccountDetailPageContent
         key={details.account.id}
         initialDetails={details}
-        billings={billings}
+        billingChart={buildMonthlyBillingChart(billings)}
       />
     </div>
   );
