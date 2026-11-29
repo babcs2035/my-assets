@@ -14,7 +14,7 @@ export async function getAnalysisBody(id: string): Promise<React.ReactNode> {
   if (result.status === "COMPLETED")
     return <AnalysisMarkdown content={result.content} />;
   return (
-    <div className="text-sm text-red-400 bg-red-950/20 border border-red-900/30 rounded-lg p-3">
+    <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
       {result.error}
     </div>
   );

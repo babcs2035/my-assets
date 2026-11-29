@@ -88,6 +88,7 @@ export function AnalysisContent({
         refresh(() => router.refresh());
       } else {
         toast.error(`分析に失敗しました: ${result.error}`);
+        refresh(() => router.refresh());
       }
     } catch {
       toast.error("分析の実行中にエラーが発生しました．");
