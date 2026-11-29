@@ -62,6 +62,7 @@ export function CreditCardBillingSection({
               width={56}
             />
             <Tooltip
+              cursor={{ fill: "var(--color-muted)" }}
               formatter={value =>
                 formatCurrency(typeof value === "number" ? value : 0)
               }

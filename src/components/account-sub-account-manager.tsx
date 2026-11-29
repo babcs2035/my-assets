@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { assetTypeColor, formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 /**
  * 子口座の管理画面で使用する項目である．
@@ -176,12 +176,9 @@ export function AccountSubAccountManager({
           onDragStart={() => handleDragStart(index)}
           onDragOver={e => handleDragOver(e, index)}
           onDragEnd={handleDragEnd}
-          className={`flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3 cursor-grab active:cursor-grabbing transition-opacity ${
+          className={`flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 cursor-grab active:cursor-grabbing transition-opacity ${
             isPending ? "opacity-50" : ""
           } ${draggedIndex === index ? "opacity-50 scale-[0.98]" : ""}`}
-          style={{
-            borderLeft: `3px solid ${assetTypeColor(sa.assetType)}`,
-          }}
         >
           {/* ドラッグハンドル（HTML5 DnD はタッチ非対応のためモバイルでは非表示） */}
           <GripVertical className="hidden h-4 w-4 text-muted-foreground shrink-0 md:block" />

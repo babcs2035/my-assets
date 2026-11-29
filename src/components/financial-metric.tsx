@@ -28,7 +28,7 @@ export function FinancialMetric({
       className={cn(
         "min-w-0 px-4 py-3 sm:px-5 sm:py-4",
         featured
-          ? "rounded-lg border border-t-2 border-t-primary bg-card"
+          ? "rounded-lg border bg-card"
           : "grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)] items-baseline gap-x-2 sm:block",
       )}
     >

@@ -95,11 +95,7 @@ export function AssetsContent({
           value={formatCurrency(Math.abs(totalLiabilities))}
           tone="negative"
         />
-        <FinancialMetric
-          label="純資産"
-          value={formatCurrency(netWorth)}
-          tone={netWorth >= 0 ? "positive" : "negative"}
-        />
+        <FinancialMetric label="純資産" value={formatCurrency(netWorth)} />
       </FinancialMetricGroup>
 
       <div className="grid gap-4 @min-[46rem]:grid-cols-2">
@@ -246,13 +242,7 @@ export function AssetsContent({
                           </span>
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
-                          <span
-                            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs"
-                            style={{
-                              borderColor: `${assetTypeColor(a.type)}40`,
-                              backgroundColor: `${assetTypeColor(a.type)}15`,
-                            }}
-                          >
+                          <span className="inline-flex items-center gap-1.5 text-xs text-secondary-foreground">
                             <span
                               className="h-1.5 w-1.5 rounded-full shrink-0"
                               style={{

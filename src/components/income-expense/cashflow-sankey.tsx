@@ -118,6 +118,7 @@ export function CashflowSankey({
             nodeSpacing={20}
             nodeBorderWidth={0}
             nodeBorderRadius={3}
+            linkBlendMode="normal"
             linkOpacity={0.38}
             linkHoverOpacity={0.7}
             linkContract={3}

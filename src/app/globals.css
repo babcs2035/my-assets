@@ -5,43 +5,43 @@
 @plugin "@tailwindcss/typography";
 
 .modal-backdrop {
-  @apply fixed inset-0 z-50 bg-foreground/35;
+  @apply fixed inset-0 z-50 bg-black/55;
 }
 
 @theme static {
-  --color-background: #f5f5ef;
-  --color-foreground: #202820;
-  --color-card: #fff;
-  --color-card-foreground: #202820;
-  --color-popover: #fff;
-  --color-popover-foreground: #202820;
-  --color-primary: #285a47;
-  --color-primary-foreground: #fff;
-  --color-secondary: #edf0e9;
-  --color-secondary-foreground: #38463d;
-  --color-muted: #eff1eb;
-  --color-muted-foreground: #526057;
-  --color-accent: #e6eee7;
-  --color-accent-foreground: #204b3b;
-  --color-destructive: #a33438;
+  --color-background: #181b1a;
+  --color-foreground: #eceeeb;
+  --color-card: #222624;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: #292e2b;
+  --color-popover-foreground: var(--color-foreground);
+  --color-primary: #9bcab4;
+  --color-primary-foreground: #13251c;
+  --color-secondary: #303733;
+  --color-secondary-foreground: #d4ddd7;
+  --color-muted: #2b302d;
+  --color-muted-foreground: #b3bdb6;
+  --color-accent: #34413a;
+  --color-accent-foreground: #e1eee6;
+  --color-destructive: #9b3941;
   --color-destructive-foreground: #fff;
-  --color-success: #27634a;
-  --color-danger: #a33438;
-  --color-warning: #825412;
-  --color-information: #365778;
-  --color-border: #d8ded4;
-  --color-input: #859288;
-  --color-ring: #36765c;
-  --color-sidebar: #f0f1e9;
-  --color-sidebar-foreground: #38463d;
-  --color-sidebar-primary: #285a47;
-  --color-sidebar-primary-foreground: #fff;
-  --color-sidebar-accent: #e2ebe2;
-  --color-sidebar-accent-foreground: #204b3b;
-  --color-sidebar-border: #d8ded4;
-  --color-sidebar-ring: #36765c;
-  --color-chart-grid: #dde2da;
-  --color-chart-axis: #526057;
+  --color-success: #9fd1ac;
+  --color-danger: #f0a6a9;
+  --color-warning: #e7c184;
+  --color-information: #a8c8ec;
+  --color-border: #414843;
+  --color-input: #78857d;
+  --color-ring: #9bcab4;
+  --color-sidebar: #1d211f;
+  --color-sidebar-foreground: #d4ddd7;
+  --color-sidebar-primary: var(--color-primary);
+  --color-sidebar-primary-foreground: var(--color-primary-foreground);
+  --color-sidebar-accent: #303c35;
+  --color-sidebar-accent-foreground: #e1eee6;
+  --color-sidebar-border: var(--color-border);
+  --color-sidebar-ring: var(--color-ring);
+  --color-chart-grid: #424a45;
+  --color-chart-axis: var(--color-muted-foreground);
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --radius-lg: 0.5rem;
@@ -51,7 +51,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --sidebar-width: 14rem;
   --sidebar-width-mobile: 18rem;
   --sidebar-width-icon: 3rem;
@@ -106,7 +106,7 @@
   }
 }
 
-[data-sonner-toaster][data-sonner-theme="light"] {
+[data-sonner-toaster][data-sonner-theme="dark"] {
   --normal-bg: var(--color-popover);
   --normal-border: var(--color-border);
   --normal-text: var(--color-foreground);

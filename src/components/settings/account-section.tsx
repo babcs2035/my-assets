@@ -32,7 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { assetTypeColor } from "@/lib/utils";
 
 type Provider = Awaited<ReturnType<typeof getProviders>>[number];
 type Account = Awaited<ReturnType<typeof getAccounts>>[number];
@@ -235,11 +234,6 @@ export function AccountSection({
                                   key={sub.id}
                                   variant="secondary"
                                   className="text-xs max-w-[120px] truncate px-1.5 py-0"
-                                  style={{
-                                    background: `${assetTypeColor(sub.assetType)}20`,
-                                    borderColor: assetTypeColor(sub.assetType),
-                                    color: assetTypeColor(sub.assetType),
-                                  }}
                                 >
                                   {sub.currentName}
                                 </Badge>
@@ -281,13 +275,6 @@ export function AccountSection({
                                         key={sub.id}
                                         variant="secondary"
                                         className="text-xs max-w-[140px] truncate px-1.5 py-0"
-                                        style={{
-                                          background: `${assetTypeColor(sub.assetType)}20`,
-                                          borderColor: assetTypeColor(
-                                            sub.assetType,
-                                          ),
-                                          color: assetTypeColor(sub.assetType),
-                                        }}
                                       >
                                         {sub.currentName}
                                       </Badge>

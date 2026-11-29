@@ -43,7 +43,7 @@ export const metadata: Metadata = {
  * 画面の表示領域に関する設定 (ビューポート) を定義する定数である．
  */
 export const viewport: Viewport = {
-  themeColor: "#f0f1e9", // manifest.jsonに合わせる
+  themeColor: "#1d211f", // manifest.jsonに合わせる
   width: "device-width",
   initialScale: 1,
   // maximumScale / userScalable: false は WCAG 1.4.4（ズーム可能）に
