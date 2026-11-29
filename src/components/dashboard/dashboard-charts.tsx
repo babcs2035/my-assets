@@ -1,7 +1,6 @@
 "use client";
 
 import dayjs from "dayjs";
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { getDashboardChartData } from "@/actions/dashboard";
@@ -12,11 +11,13 @@ import {
   ChartContainer,
   ChartTooltip,
 } from "@/components/ui/chart";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
   formatYAxisCurrency,
   getNiceAxisTicks,
   getNiceChartDomain,
 } from "@/lib/chart-format";
+import { CHART_MOTION } from "@/lib/chart-motion";
 import {
   filterByUnifiedTimeRange,
   type UnifiedTimeRange,
@@ -126,7 +127,7 @@ export function DashboardAreaChart({
   if (!mounted) {
     return (
       <div className="relative flex min-h-[200px] w-full h-[350px] items-center justify-center rounded-md bg-background/80">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <LoadingIndicator />
       </div>
     );
   }
@@ -138,19 +139,21 @@ export function DashboardAreaChart({
       <div className="flex flex-col gap-3">
         <UnifiedTimeRangeTabs value={timeRange} onChange={setTimeRange} />
         <div className="flex h-60 w-full items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-md">
-          {pending
-            ? "読み込み中"
-            : failed
-              ? "推移データの読み込みに失敗しました．"
-              : (history?.length ?? 0) === 0
-                ? "表示するデータがありません"
-                : chartData.length === 0
-                  ? `選択した期間のデータがありません（最新: ${history?.at(-1)?.date}）`
-                  : chartData.length === 1
-                    ? "データが 1 件のみのため，グラフを描画できません"
-                    : seriesKeysWithData.size === 0
-                      ? "選択した期間の残高はすべて 0 円です"
-                      : "表示する項目を選択してください"}
+          {pending ? (
+            <LoadingIndicator />
+          ) : failed ? (
+            "推移データの読み込みに失敗しました．"
+          ) : (history?.length ?? 0) === 0 ? (
+            "表示するデータがありません"
+          ) : chartData.length === 0 ? (
+            `選択した期間のデータがありません（最新: ${history?.at(-1)?.date}）`
+          ) : chartData.length === 1 ? (
+            "データが 1 件のみのため，グラフを描画できません"
+          ) : seriesKeysWithData.size === 0 ? (
+            "選択した期間の残高はすべて 0 円です"
+          ) : (
+            "表示する項目を選択してください"
+          )}
         </div>
         <SeriesLegend
           visibleSeries={visibleSeries}
@@ -281,7 +284,7 @@ export function DashboardAreaChart({
             {/* 資産系列（積み上げ） */}
             {assetSeries.map(item => (
               <Area
-                isAnimationActive={false}
+                {...CHART_MOTION}
                 key={item.key}
                 dataKey={item.key}
                 type="linear"
@@ -295,7 +298,7 @@ export function DashboardAreaChart({
             {/* 負債系列（独立・マイナス域） */}
             {liabilitySeries.map(item => (
               <Area
-                isAnimationActive={false}
+                {...CHART_MOTION}
                 key={item.key}
                 dataKey={item.key}
                 type="linear"

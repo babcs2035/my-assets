@@ -1,6 +1,7 @@
 "use client";
 
 import { ResponsiveSankey } from "@nivo/sankey";
+import { useSyncExternalStore } from "react";
 import {
   CASHFLOW_SUMMARY_COLORS,
   CHART_COLORS,
@@ -17,6 +18,20 @@ type SankeyData = Awaited<
 
 interface CashflowSankeyProps {
   data: SankeyData;
+}
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/** 表示中に動作の軽減設定が変わった場合も反映する． */
+function subscribeToMotionPreference(onChange: () => void): () => void {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** ブラウザーでアニメーションを再生できるかを返す． */
+function getMotionPreference(): boolean {
+  return !window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 /**
@@ -69,6 +84,11 @@ function aggregateLabel(id: string, totalIncome: number, totalExpense: number) {
 export function CashflowSankey({
   data,
 }: CashflowSankeyProps): React.JSX.Element | null {
+  const animate = useSyncExternalStore(
+    subscribeToMotionPreference,
+    getMotionPreference,
+    () => false,
+  );
   if (!data.sankey) return null;
   const { nodes, links, height: chartHeight } = data.sankey;
 
@@ -108,7 +128,7 @@ export function CashflowSankey({
         >
           <ResponsiveSankey
             data={{ nodes, links }}
-            animate={false}
+            animate={animate}
             margin={{ top: 10, right: 120, bottom: 10, left: 120 }}
             align="justify"
             colors={node => nodeColor(node.id)}

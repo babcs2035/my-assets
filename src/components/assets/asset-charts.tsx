@@ -14,6 +14,7 @@ import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 // 資産ページでツールチップを持つチャートを描画する．
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
+import { CHART_MOTION } from "@/lib/chart-motion";
 import { formatCurrency } from "@/lib/utils";
 
 /** 資産・負債の円グラフを表示する． */
@@ -33,7 +34,7 @@ export function AssetPieChart({
     >
       <PieChart aria-label={label}>
         <Pie
-          isAnimationActive={false}
+          {...CHART_MOTION}
           data={data}
           dataKey="value"
           nameKey="name"
@@ -165,7 +166,7 @@ export function BalanceSheetChart({
         />
         {/* 左 bar: 総資産 */}
         <Bar
-          isAnimationActive={false}
+          {...CHART_MOTION}
           dataKey="totalAssets"
           fill="var(--color-totalAssets)"
           radius={[4, 4, 0, 0]}
@@ -173,7 +174,7 @@ export function BalanceSheetChart({
         {/* 右 bar: 純資産（下段） + 総負債（その上）．角丸は積み上げの頂上にだけ付ける */}
         {netWorth !== 0 && (
           <Bar
-            isAnimationActive={false}
+            {...CHART_MOTION}
             dataKey="netWorth"
             stackId="assets"
             fill="var(--color-netWorth)"
@@ -188,7 +189,7 @@ export function BalanceSheetChart({
         )}
         {totalLiabilities < 0 && (
           <Bar
-            isAnimationActive={false}
+            {...CHART_MOTION}
             dataKey="totalLiability"
             stackId="assets"
             fill="var(--color-totalLiability)"

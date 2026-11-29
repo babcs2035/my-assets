@@ -27,19 +27,23 @@ const SheetOverlay = React.forwardRef<
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
-const sheetVariants = cva("fixed z-50 gap-4 bg-popover p-6 shadow-lg", {
-  variants: {
-    side: {
-      top: "inset-x-0 top-0 border-b",
-      bottom: "inset-x-0 bottom-0 border-t",
-      left: "inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm",
-      right: "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
+const sheetVariants = cva(
+  "modal-panel fixed z-50 gap-4 bg-popover p-6 shadow-lg",
+  {
+    variants: {
+      side: {
+        top: "inset-x-0 top-0 border-b [--modal-motion-y:-12px]",
+        bottom: "inset-x-0 bottom-0 border-t [--modal-motion-y:12px]",
+        left: "inset-y-0 left-0 h-full w-3/4 border-r [--modal-motion-x:-12px] [--modal-motion-y:0px] sm:max-w-sm",
+        right:
+          "inset-y-0 right-0 h-full w-3/4 border-l [--modal-motion-x:12px] [--modal-motion-y:0px] sm:max-w-sm",
+      },
+    },
+    defaultVariants: {
+      side: "right",
     },
   },
-  defaultVariants: {
-    side: "right",
-  },
-});
+);
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,

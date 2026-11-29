@@ -57,6 +57,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
+          "modal-panel",
           "bg-popover fixed top-[50%] left-[50%] z-50 grid max-h-(--dialog-max-height) w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border px-4 py-5 shadow-lg sm:p-6 outline-none sm:max-w-lg",
           className,
         )}

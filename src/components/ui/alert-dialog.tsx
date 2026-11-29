@@ -30,6 +30,7 @@ const AlertDialogContent = React.forwardRef<
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
+        "modal-panel",
         "fixed left-[50%] top-[50%] z-50 grid max-h-(--dialog-max-height) w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border bg-popover p-5 shadow-lg sm:max-w-lg sm:p-6",
         className,
       )}

@@ -26,6 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
   Select,
   SelectContent,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency, getNiceChartDomain } from "@/lib/chart-format";
+import { CHART_MOTION } from "@/lib/chart-motion";
 import type { UnifiedTimeRange } from "@/lib/chart-time-range";
 import { assetTypeColor, formatCurrency } from "@/lib/utils";
 
@@ -184,9 +186,11 @@ export function AccountBalanceChart({
       </CardHeader>
       {pending || failed ? (
         <CardContent className="flex h-[250px] flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
-          <p role="status">
-            {pending ? "読み込み中" : "推移データの読み込みに失敗しました．"}
-          </p>
+          {pending ? (
+            <LoadingIndicator />
+          ) : (
+            <p role="status">推移データの読み込みに失敗しました．</p>
+          )}
           {failed && (
             <Button type="button" variant="outline" size="sm" onClick={retry}>
               再試行
@@ -293,7 +297,7 @@ export function AccountBalanceChart({
               {hasSplitTotal ? (
                 <>
                   <Area
-                    isAnimationActive={false}
+                    {...CHART_MOTION}
                     type="linear"
                     dataKey="assetTotal"
                     stroke={CHART_COLORS.balance}
@@ -302,7 +306,7 @@ export function AccountBalanceChart({
                     fill={CHART_COLORS.balance}
                   />
                   <Area
-                    isAnimationActive={false}
+                    {...CHART_MOTION}
                     type="linear"
                     dataKey="liabilityTotal"
                     stroke={CHART_COLORS.negative}
@@ -313,7 +317,7 @@ export function AccountBalanceChart({
                 </>
               ) : (
                 <Area
-                  isAnimationActive={false}
+                  {...CHART_MOTION}
                   key={selectedSeriesId}
                   type="linear"
                   dataKey="balance"

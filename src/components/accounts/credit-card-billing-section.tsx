@@ -14,6 +14,7 @@ import { ChartLegendContent } from "@/components/charts/chart-legend-content";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BILLING_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
+import { CHART_MOTION } from "@/lib/chart-motion";
 import type { MonthlyBillingChart } from "@/lib/credit-card-billings";
 import { formatCurrency } from "@/lib/utils";
 
@@ -89,7 +90,7 @@ export function CreditCardBillingSection({
             />
             {cards.map((card, index) => (
               <Bar
-                isAnimationActive={false}
+                {...CHART_MOTION}
                 key={card.id}
                 name={card.name}
                 dataKey={`amounts[${JSON.stringify(card.id)}]`}

@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -29,9 +28,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { MonthNavigator } from "@/components/ui/month-navigator";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
+import { CHART_MOTION } from "@/lib/chart-motion";
 import {
   formatCurrency,
   formatJSTDate,
@@ -293,7 +294,7 @@ export function IncomeExpenseContent({
           // スピナーは初回だけにする．月の切り替えのたびに KPI がスピナーへ替わると高さが変わって
           // 下のチャートが跳ねるため，2 回目以降は前の値を減光して残す (IE-5)
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <LoadingIndicator />
           </div>
         ) : totalMonthlyIncome === 0 && totalMonthlyExpense === 0 ? (
           <div
@@ -379,7 +380,7 @@ export function IncomeExpenseContent({
                       >
                         <PieChart aria-label="収入内訳の円グラフ">
                           <Pie
-                            isAnimationActive={false}
+                            {...CHART_MOTION}
                             data={incomePieData}
                             dataKey="value"
                             nameKey="name"
@@ -471,7 +472,7 @@ export function IncomeExpenseContent({
                       >
                         <PieChart aria-label="支出内訳の円グラフ">
                           <Pie
-                            isAnimationActive={false}
+                            {...CHART_MOTION}
                             data={expensePieData}
                             dataKey="value"
                             nameKey="name"
@@ -691,21 +692,21 @@ export function IncomeExpenseContent({
                       wrapperStyle={{ fontSize: "12px" }}
                     />
                     <Bar
-                      isAnimationActive={false}
+                      {...CHART_MOTION}
                       dataKey="income"
                       fill="var(--color-income)"
                       radius={[4, 4, 0, 0]}
                       stackId="positive"
                     />
                     <Bar
-                      isAnimationActive={false}
+                      {...CHART_MOTION}
                       dataKey="expense"
                       fill="var(--color-expense)"
                       radius={[4, 4, 0, 0]}
                       stackId="negative"
                     />
                     <Line
-                      isAnimationActive={false}
+                      {...CHART_MOTION}
                       type="linear"
                       dataKey="balance"
                       stroke="var(--color-balance)"
@@ -845,19 +846,19 @@ export function IncomeExpenseContent({
                     wrapperStyle={{ fontSize: "12px" }}
                   />
                   <Bar
-                    isAnimationActive={false}
+                    {...CHART_MOTION}
                     dataKey="income"
                     fill="var(--color-income)"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
-                    isAnimationActive={false}
+                    {...CHART_MOTION}
                     dataKey="expense"
                     fill="var(--color-expense)"
                     radius={[4, 4, 0, 0]}
                   />
                   <Line
-                    isAnimationActive={false}
+                    {...CHART_MOTION}
                     type="linear"
                     dataKey="balance"
                     stroke="var(--color-balance)"

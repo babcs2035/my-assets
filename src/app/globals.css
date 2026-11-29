@@ -6,6 +6,47 @@
 
 .modal-backdrop {
   @apply fixed inset-0 z-50 bg-black/55;
+  --modal-motion-y: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal-backdrop[data-state="open"],
+  .modal-panel[data-state="open"] {
+    animation: modal-open 160ms ease-out;
+  }
+
+  .modal-backdrop[data-state="closed"],
+  .modal-panel[data-state="closed"] {
+    animation: modal-close 120ms ease-in;
+  }
+}
+
+@keyframes modal-open {
+  from {
+    opacity: 0;
+    transform: translate(var(--modal-motion-x, 0), var(--modal-motion-y, 4px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes modal-close {
+  from {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--modal-motion-x, 0), var(--modal-motion-y, 4px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: none;
+  }
 }
 
 @theme static {
