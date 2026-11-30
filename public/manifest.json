@@ -5,8 +5,8 @@
   "start_url": "/my-assets/",
   "scope": "/my-assets/",
   "display": "standalone",
-  "background_color": "#181b1a",
-  "theme_color": "#1d211f",
+  "background_color": "#151b25",
+  "theme_color": "#192130",
   "orientation": "portrait-primary",
   "icons": [
     {

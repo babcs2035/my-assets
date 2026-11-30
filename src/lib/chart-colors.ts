@@ -12,7 +12,7 @@ export const CHART_COLORS = {
   positive: "#82bb9b",
   negative: "#d5868c",
   balance: "#7ea8cb",
-  neutral: "#a1aaa5",
+  neutral: "#a1adc1",
 } as const;
 
 export const INCOME_CATEGORY_COLORS = [
@@ -50,7 +50,7 @@ export const BILLING_COLORS = [
 
 // 集計ノードはカテゴリーのノードと区別できるよう，淡い系列色を使う．
 export const CASHFLOW_SUMMARY_COLORS = {
-  ratio: "#8b9c91",
+  ratio: "#8798b2",
   deficit: "#b7777c",
   surplus: "#81a994",
 } as const;
