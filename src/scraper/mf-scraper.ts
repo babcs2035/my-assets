@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SubAccount } from "@prisma/client";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { saveBalanceSnapshots } from "@/lib/sync-writes";
 import { generateTransactionId } from "../lib/hash";
 import logger from "../lib/logger";
@@ -712,7 +712,8 @@ async function triggerSync(page: Page, providerId: string) {
     const serviceLink = row.locator("td.service a").first();
     if ((await serviceLink.count()) === 0) continue;
 
-    const serviceNameFull = await serviceLink.innerText();
+    const serviceNameFull = await serviceLink.textContent();
+    if (serviceNameFull === null) continue;
     const serviceName = normalizeInstitutionName(serviceNameFull);
     if (targetLabels.has(serviceName)) {
       const updateButton = row.locator(
@@ -2894,26 +2895,32 @@ async function retrieveFreshOtp(
   return otp;
 }
 
-/**
- * OTP を送信した後，ログイン後の画面か OTP のエラー文が出るまで待つ．
- * MF の 2FA はページ遷移しないことも遷移することもあり，遷移すると実行コンテキストが壊れて
- * waitForFunction が例外になるので，期限まで待ち直す．期限が来ても例外にはせず，後の verifyLoggedIn に任せる
- */
-async function waitForOtpResult(page: Page, timeoutMs = 20000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      await page.waitForFunction(
-        () =>
-          document.querySelector('a[href="/sign_out"]') !== null ||
-          (document.body?.innerText ?? "").includes("コードが間違っています"),
-        undefined,
-        { timeout: Math.max(deadline - Date.now(), 1) },
-      );
-      return;
-    } catch {
-      await page.waitForLoadState("domcontentloaded").catch(() => {});
-    }
+/** 表示されている OTP のエラーを探す． */
+function locateOtpRejection(page: Page): Locator {
+  return page.getByText("コードが間違っています").filter({ visible: true });
+}
+
+const MF_LOGIN_ORIGIN = "https://id.moneyforward.com";
+const MF_APP_ORIGIN = "https://moneyforward.com";
+
+/** リダイレクト先へ認証情報を渡す前に，HTTPS の認証オリジンを確認する． */
+function assertMfLoginOrigin(page: Page): void {
+  if (new URL(page.url()).origin !== MF_LOGIN_ORIGIN) {
+    throw new Error("Unexpected MoneyForward login origin.");
+  }
+}
+
+/** ログイン後の画面か OTP のエラーを待ち，時間切れの場合は後続のログイン確認に任せる． */
+async function waitForOtpResult(page: Page): Promise<void> {
+  const OTP_RESULT_TIMEOUT_MS = 20_000;
+  const signOut = page.locator('a[href="/sign_out"]');
+  try {
+    await signOut.or(locateOtpRejection(page)).first().waitFor({
+      state: "attached",
+      timeout: OTP_RESULT_TIMEOUT_MS,
+    });
+  } catch (error) {
+    logger.debug({ err: error }, "OTP result wait ended before confirmation.");
   }
 }
 
@@ -2928,11 +2935,8 @@ async function loginToMoneyForward(
   password: string,
 ): Promise<void> {
   logger.info("🔐 Logging in to MoneyForward...");
-  await page.goto("https://moneyforward.com/sign_in");
-
-  if (!page.url().includes("id.moneyforward.com")) {
-    logger.debug({ url: page.url() }, "Current URL.");
-  }
+  await page.goto(`${MF_APP_ORIGIN}/sign_in`);
+  assertMfLoginOrigin(page);
 
   try {
     await page.waitForSelector('input[name="mfid_user[email]"]', {
@@ -2942,12 +2946,14 @@ async function loginToMoneyForward(
     logger.error({ url: page.url() }, "❌ Login form not found.");
     throw new Error("Login form not found");
   }
+  assertMfLoginOrigin(page);
   logger.info("📧 Submitting email...");
   await page.fill('input[name="mfid_user[email]"]', email);
   await page.click("button#submitto");
 
   logger.info("⏳️ Waiting for password field...");
   await page.waitForSelector('input[name="mfid_user[password]"]');
+  assertMfLoginOrigin(page);
   logger.info("🔑 Submitting password...");
   await page.fill('input[name="mfid_user[password]"]', password);
   await page.click("button#submitto");
@@ -2965,12 +2971,14 @@ async function loginToMoneyForward(
   logger.info({ otpInputFound }, "🔑 Checking for OTP input field...");
 
   if (otpInputFound > 0) {
+    assertMfLoginOrigin(page);
     logger.info("🔑 Entering OTP (fetching fresh token)...");
     const currentOtp = await retrieveFreshOtp(page, providerName);
     lastSubmittedOtp = currentOtp;
     // OTP コードは認証情報のためログに含めない
     logger.info("🔑 OTP code generated.");
 
+    assertMfLoginOrigin(page);
     await page.fill('input[name="otp_attempt"]', currentOtp);
     const filledValue = await page.inputValue('input[name="otp_attempt"]');
     logger.info(
@@ -2990,10 +2998,12 @@ async function loginToMoneyForward(
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         await page.waitForLoadState("domcontentloaded").catch(() => {});
-        const result = await page.evaluate(() => {
-          return document.querySelector('a[href="/sign_out"]') !== null;
-        });
-        return result;
+        return await page.evaluate(
+          origin =>
+            location.origin === origin &&
+            document.querySelector('a[href="/sign_out"]') !== null,
+          MF_APP_ORIGIN,
+        );
       } catch {
         await page.waitForTimeout(2000);
         await page.waitForLoadState("domcontentloaded").catch(() => {});
@@ -3006,34 +3016,19 @@ async function loginToMoneyForward(
   if (!isLoggedIn) {
     const currentUrl = page.url();
     const title = await page.title();
-    const bodyText = await page.evaluate(
-      () => document.body?.innerText?.slice(0, 500) ?? "",
-    );
-    const buttons = await page.evaluate(() =>
-      Array.from(
-        document.querySelectorAll(
-          'button, input[type="submit"], a[role="button"]',
-        ),
-      ).map(el => ({
-        text: el.textContent?.trim(),
-        className: el.className,
-        href: el.getAttribute("href"),
-        type: el.getAttribute("type"),
-      })),
-    );
-    // 本文とボタンの一覧は，セレクタだけが変わった場合に氏名や資産額を含みうる．
-    // 本番（logger は info 以上）に残さないよう debug で出す
-    logger.error({ currentUrl, title }, "❌ Login verification failed.");
-    logger.debug(
-      { bodyText, buttons },
-      "Login verification failed: page details.",
+    const otpRejected = await locateOtpRejection(page).first().isVisible();
+    // セレクタ変更時に金融機関の画面を読んだ場合でも，本文やリンクをログへ出さない．
+    logger.error(
+      { currentUrl, title, otpRejected },
+      "❌ Login verification failed.",
     );
 
-    // two_factor_auth ページでエラーメッセージが表示されている場合、
-    // OTPコードが期限切れの可能性がある。再試行する
+    // OTP の期限切れに備え，認証ページでエラーが表示された場合は再試行する．
+    const currentLocation = new URL(currentUrl);
     if (
-      currentUrl.includes("two_factor_auth") &&
-      bodyText.includes("コードが間違っています")
+      currentLocation.origin === MF_LOGIN_ORIGIN &&
+      currentLocation.pathname.split("/").includes("two_factor_auth") &&
+      otpRejected
     ) {
       logger.warn(
         "⚠️ OTP code expired or incorrect. Retrying with fresh code...",
@@ -3050,6 +3045,7 @@ async function loginToMoneyForward(
 
         const otpInput = page.locator('input[name="otp_attempt"]');
         if ((await otpInput.count()) > 0) {
+          assertMfLoginOrigin(page);
           await otpInput.fill(freshOtp);
           await page.click("button#submitto");
           await waitForOtpResult(page);
@@ -3065,16 +3061,9 @@ async function loginToMoneyForward(
       if (!isLoggedIn) {
         const retryUrl = page.url();
         const retryTitle = await page.title();
-        const retryBody = await page.evaluate(
-          () => document.body?.innerText?.slice(0, 500) ?? "",
-        );
         logger.error(
           { currentUrl: retryUrl, title: retryTitle },
           "❌ Login verification failed after all retries.",
-        );
-        logger.debug(
-          { bodyText: retryBody },
-          "Login verification failed after retries: page details.",
         );
       }
     }

@@ -138,7 +138,7 @@ basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-
 
 `mise sync` コマンドで実行され，全アクティブなプロバイダーを順に同期する．
 
-- **MoneyForward (`mf`)**: `src/scraper/mf-scraper.ts` を実行．
+- **MoneyForward (`mf`)**: `src/scraper/mf-scraper.ts` を実行する．認証情報は `https://id.moneyforward.com` でのみ入力し，ログイン完了は `https://moneyforward.com` で確認する．
 - **Custom (`custom`)**: `src/scraper/` 内の指定されたスクリプトを実行．`PROVIDER_ID` 環境変数が渡される．
 
 ### 3. 1Password 連携 (`src/lib/onepassword.ts`)
