@@ -109,9 +109,14 @@ export async function getDashboardKPI() {
   // 口座ごとに基準日が異なりうるので，最も古い日を採る（その日以降の変化をすべて含むため）．
   // 画面は昨日の日付キー (YYYY-MM-DD) と比べるので，Date ではなく同じ形の文字列で返す
   const baselineDateKey = hasCompleteYesterdayHistory
-    ? yesterdayHistories
-        .map(h => formatJSTDate(h.date))
-        .reduce((oldest, key) => (key < oldest ? key : oldest))
+    ? formatJSTDate(
+        new Date(
+          yesterdayHistories.reduce(
+            (oldest, { date }) => Math.min(oldest, date.getTime()),
+            Number.POSITIVE_INFINITY,
+          ),
+        ),
+      )
     : null;
 
   const yesterdayByType: Record<string, number> = {};

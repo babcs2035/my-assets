@@ -1,9 +1,10 @@
-// src/actions/dashboard.ts の期限切れ間近のポイントが，JST の今日から 1 か月後の同じ日までを抽出することを検証する．
-// 現在の瞬間と比べていたため今日が期限のポイントが JST 09:00 以降に消え，上限が翌月 1 日のため月末は 1〜2 日分しか出なかった（DASH-12）
+// ダッシュボードの前日比の基準日と，期限切れ間近のポイントを集計する期間を検証する．
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
+  findSubAccounts: vi.fn(),
+  findBalanceHistories: vi.fn(),
 }));
 
 // 本物の logger は pino-pretty の worker を起動するので，テストでは使わない
@@ -11,10 +12,14 @@ vi.mock("@/lib/logger", () => ({
   default: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { pointDetail: { findMany: mocks.findMany } },
+  prisma: {
+    pointDetail: { findMany: mocks.findMany },
+    subAccount: { findMany: mocks.findSubAccounts },
+    balanceHistory: { findMany: mocks.findBalanceHistories },
+  },
 }));
 
-import { getExpiringPoints } from "@/actions/dashboard";
+import { getDashboardKPI, getExpiringPoints } from "@/actions/dashboard";
 
 /** findMany に渡された期限日の範囲を ISO 文字列で返す */
 function expirationRangeOfQuery() {
@@ -30,6 +35,41 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("getDashboardKPI", () => {
+  it("各口座の最新の記録から最も古い JST の日を基準日とする", async () => {
+    vi.setSystemTime(new Date("2026-10-04T02:00:00Z"));
+    mocks.findSubAccounts.mockResolvedValue([
+      { id: "account-a", balance: 200, assetType: "CASH" },
+      { id: "account-b", balance: 300, assetType: "CASH" },
+    ]);
+    mocks.findBalanceHistories.mockResolvedValue([
+      {
+        subAccountId: "account-a",
+        date: new Date("2026-09-30T23:00:00Z"),
+        balance: 140,
+        subAccount: { assetType: "CASH" },
+      },
+      {
+        subAccountId: "account-b",
+        date: new Date("2026-10-01T23:00:00Z"),
+        balance: 220,
+        subAccount: { assetType: "CASH" },
+      },
+      {
+        subAccountId: "account-a",
+        date: new Date("2026-10-02T23:00:00Z"),
+        balance: 180,
+        subAccount: { assetType: "CASH" },
+      },
+    ]);
+
+    await expect(getDashboardKPI()).resolves.toMatchObject({
+      baselineDateKey: "2026-10-02",
+      dailyChange: 100,
+    });
+  });
 });
 
 describe("getExpiringPoints", () => {
