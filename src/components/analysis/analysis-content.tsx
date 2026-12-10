@@ -1,63 +1,190 @@
 "use client";
 
-// 分析ページのクライアントコンテンツである．
-// 分析結果の表示，履歴一覧，手動分析実行，削除機能を提供する．
-import { Calendar, CheckCircle2, Loader2, Trash2, XCircle } from "lucide-react";
+// 選択した分析の結果を表示し，分析の実行・削除を扱う．
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  type JSX,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "sonner";
 import { type AnalysisSummary, runAssetAnalysis } from "@/actions/analysis";
 import { getAnalysisBody, getAnalysisPrompt } from "@/actions/analysis-history";
 import { PageHeader } from "@/components/page-header";
 import { DeleteConfirmDialog } from "@/components/settings/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatJSTDateTime } from "@/lib/utils";
 
-/** サーバーから受け取った分析履歴を表示し，開いた本文とプロンプトを読み込む． */
+const analysisStatuses = {
+  COMPLETED: { label: "完了", Icon: CheckCircle2, className: "text-success" },
+  FAILED: { label: "失敗", Icon: XCircle, className: "text-danger" },
+  PENDING: { label: "実行中", Icon: Loader2, className: "text-primary" },
+};
+
+/** 色とテキストで分析の状態を示す． */
+function AnalysisStatus({
+  status,
+}: {
+  status: AnalysisSummary["status"];
+}): JSX.Element {
+  const { label, Icon, className } = analysisStatuses[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs ${className}`}>
+      <Icon aria-hidden="true" className="size-3.5" />
+      {label}
+    </span>
+  );
+}
+
+/** 分析の日時を示し，確認を経て削除する． */
+function AnalysisDeleteButton({
+  analysisDate,
+  disabled,
+  loading,
+  onDelete,
+}: {
+  analysisDate: Date;
+  disabled: boolean;
+  loading: boolean;
+  onDelete: () => void;
+}): JSX.Element {
+  const date = formatJSTDateTime(analysisDate);
+  return (
+    <DeleteConfirmDialog
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          loading={loading}
+          className="text-muted-foreground hover:text-danger"
+          aria-label={`分析結果を削除（${date}）`}
+        >
+          {!loading && <Trash2 aria-hidden="true" />}
+        </Button>
+      }
+      onConfirm={onDelete}
+    >
+      {date} の分析結果を削除しますか？この操作は取り消せません．
+    </DeleteConfirmDialog>
+  );
+}
+
+/** 分析に使用したプロンプトを開閉する． */
+function AnalysisPrompt({
+  expanded,
+  failed,
+  prompt,
+  onToggle,
+}: {
+  expanded: boolean;
+  failed: boolean;
+  prompt: string | null | undefined;
+  onToggle: () => void;
+}): JSX.Element {
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground"
+        aria-expanded={expanded}
+        onClick={onToggle}
+      >
+        <ChevronDown
+          aria-hidden="true"
+          className={expanded ? "rotate-180" : ""}
+        />
+        プロンプトを表示
+      </Button>
+      {expanded && (
+        <pre className="mt-2 max-h-96 overflow-auto rounded-lg border bg-background p-3 text-xs whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+          {failed
+            ? "プロンプトの読み込みに失敗しました．"
+            : prompt === undefined
+              ? "読み込み中..."
+              : (prompt ?? "プロンプトはありません．")}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+/** サーバーが用意した最新の結果を表示し，過去の本文とプロンプトを必要に応じて取得する． */
 export function AnalysisContent({
   history,
   latestBody,
   loadFailed = false,
 }: {
   history: AnalysisSummary[] | null;
-  latestBody: React.ReactNode;
+  latestBody: ReactNode;
   loadFailed?: boolean;
-}): React.JSX.Element {
+}): JSX.Element {
   const router = useRouter();
   const [refreshing, refresh] = useTransition();
-  const latestResult = history?.[0];
+  const results = history ?? [];
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showPromptId, setShowPromptId] = useState<string | null>(null);
-  const [bodies, setBodies] = useState<Record<string, React.ReactNode>>({});
+  const [bodies, setBodies] = useState<Record<string, ReactNode>>({});
   const [prompts, setPrompts] = useState<Record<string, string | null>>({});
   const [failedBodyId, setFailedBodyId] = useState<string | null>(null);
   const [failedPromptId, setFailedPromptId] = useState<string | null>(null);
+  const selectedIndex = Math.max(
+    results.findIndex(result => result.id === selectedId),
+    0,
+  );
+  const selectedResult = results[selectedIndex];
+  const hasResultBody = selectedResult?.hasContent || selectedResult?.hasError;
+  const bodyId =
+    selectedIndex > 0 && hasResultBody ? selectedResult.id : undefined;
+  const hasBody = bodyId !== undefined && bodyId in bodies;
+  const selectedBody = hasResultBody
+    ? bodyId
+      ? bodies[bodyId]
+      : latestBody
+    : null;
 
   useEffect(() => {
-    if (loadFailed) toast.error("分析結果の読み込みに失敗しました．");
-  }, [loadFailed]);
-
-  const hasBody = expandedId !== null && expandedId in bodies;
-  useEffect(() => {
-    if (!expandedId || hasBody || expandedId === latestResult?.id) return;
+    if (!bodyId || hasBody || bodyId === failedBodyId) return;
     let active = true;
-    void getAnalysisBody(expandedId)
+    void getAnalysisBody(bodyId)
       .then(body => {
-        if (active) setBodies(current => ({ ...current, [expandedId]: body }));
+        if (active) setBodies(current => ({ ...current, [bodyId]: body }));
       })
       .catch((error: unknown) => {
         console.error("Failed to read the analysis body.", error);
-        if (active) setFailedBodyId(expandedId);
+        if (active) setFailedBodyId(bodyId);
       });
     return () => {
       active = false;
     };
-  }, [expandedId, hasBody, latestResult?.id]);
+  }, [bodyId, hasBody, failedBodyId]);
 
-  const promptId = showPromptId === "latest" ? latestResult?.id : showPromptId;
+  const promptId = showPromptId === selectedResult?.id ? showPromptId : null;
   const hasPrompt = Boolean(promptId && promptId in prompts);
   useEffect(() => {
     if (!promptId || hasPrompt) return;
@@ -75,45 +202,46 @@ export function AnalysisContent({
     };
   }, [promptId, hasPrompt]);
 
-  /**
-   * 手動で分析を実行する関数である．
-   */
+  /** 手動で分析を実行し，結果を再取得する． */
   const handleRunAnalysis = useCallback(async () => {
     setLoading(true);
     try {
       const result = await runAssetAnalysis();
 
       if (result.success) {
+        setSelectedId(null);
+        setShowPromptId(null);
         toast.success("分析が完了しました．");
-        refresh(() => router.refresh());
       } else {
         toast.error(`分析に失敗しました: ${result.error}`);
-        refresh(() => router.refresh());
       }
-    } catch {
+      refresh(() => router.refresh());
+    } catch (error) {
+      console.error("Failed to run asset analysis.", error);
       toast.error("分析の実行中にエラーが発生しました．");
     } finally {
       setLoading(false);
     }
   }, [router]);
 
-  /**
-   * 分析結果を削除する関数である．
-   */
+  /** 分析結果を削除し，表示対象を再取得する． */
   const handleDeleteAnalysis = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<void> => {
       setDeletingId(id);
       try {
         const { deleteAnalysisResult } = await import("@/actions/analysis");
         const result = await deleteAnalysisResult(id);
 
         if (result.success) {
+          setSelectedId(current => (current === id ? null : current));
+          setShowPromptId(current => (current === id ? null : current));
           toast.success("分析結果を削除しました．");
           refresh(() => router.refresh());
         } else {
           toast.error(`削除に失敗しました: ${result.error}`);
         }
-      } catch {
+      } catch (error) {
+        console.error("Failed to delete the analysis result.", error);
         toast.error("削除中にエラーが発生しました．");
       } finally {
         setDeletingId(null);
@@ -122,24 +250,21 @@ export function AnalysisContent({
     [router],
   );
 
-  /**
-   * 分析履歴の開閉を切り替える関数である．
-   */
-  const handleToggleExpand = useCallback((id: string) => {
+  /** 結果を切り替え，開いていたプロンプトを閉じる． */
+  function selectResult(id: string): void {
+    setShowPromptId(null);
     setFailedBodyId(null);
-    setExpandedId(prev => (prev === id ? null : id));
-  }, []);
+    setSelectedId(id === results[0]?.id ? null : id);
+  }
 
-  /**
-   * プロンプト表示の切り替えを行う関数である．
-   */
-  const handleTogglePrompt = useCallback((id: string) => {
+  /** 指定した結果のプロンプトを開閉する． */
+  function togglePrompt(id: string): void {
     setFailedPromptId(null);
-    setShowPromptId(prev => (prev === id ? null : id));
-  }, []);
+    setShowPromptId(current => (current === id ? null : id));
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-6">
       <PageHeader
         title="分析"
         actions={
@@ -149,203 +274,146 @@ export function AnalysisContent({
         }
       />
 
-      {/* ── 最新分析結果 ───────────────────────────── */}
-      {latestResult && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>最新の分析結果</CardTitle>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {latestResult.status === "COMPLETED" ? (
+      {selectedResult ? (
+        <section
+          aria-labelledby="analysis-result-heading"
+          className="space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="analysis-result-heading" className="type-section">
+              分析結果
+            </h2>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto">
+              <Select value={selectedResult.id} onValueChange={selectResult}>
+                <SelectTrigger
+                  aria-label="分析日時"
+                  className="w-full sm:w-auto"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {results.map((result, index) => (
+                    <SelectItem key={result.id} value={result.id}>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="tabular-nums">
+                          {formatJSTDateTime(result.analysisDate)}
+                        </span>
+                        {index === 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            最新
+                          </span>
+                        )}
+                        <AnalysisStatus status={result.status} />
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-2">
+                {results.length > 1 && (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                    <span className="text-success">完了</span>
-                  </>
-                ) : latestResult.status === "FAILED" ? (
-                  <>
-                    <XCircle className="h-3.5 w-3.5 text-danger" />
-                    <span className="text-danger">失敗</span>
-                  </>
-                ) : (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                    <span className="text-primary">実行中</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="新しい分析へ"
+                      disabled={selectedIndex === 0}
+                      onClick={() =>
+                        selectResult(results[selectedIndex - 1].id)
+                      }
+                    >
+                      <ChevronLeft aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="古い分析へ"
+                      disabled={selectedIndex === results.length - 1}
+                      onClick={() =>
+                        selectResult(results[selectedIndex + 1].id)
+                      }
+                    >
+                      <ChevronRight aria-hidden="true" />
+                    </Button>
                   </>
                 )}
-                <span>{formatJSTDateTime(latestResult.analysisDate)}</span>
+                <AnalysisDeleteButton
+                  analysisDate={selectedResult.analysisDate}
+                  disabled={deletingId !== null || refreshing}
+                  loading={deletingId === selectedResult.id}
+                  onDelete={() => void handleDeleteAnalysis(selectedResult.id)}
+                />
               </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            {(latestResult.status === "COMPLETED" && latestResult.hasContent) ||
-            (latestResult.status === "FAILED" && latestResult.hasError) ? (
-              latestBody
-            ) : (
-              // PENDING は一覧から除外しているので，ここに来るのは本文もエラーもない結果だけである．
-              // 以前はスピナーを出していたため，実行中と誤解されて再読み込みまで回り続けて見えた (ANA-3)
-              <div className="text-sm text-muted-foreground">
-                この分析には本文がありません．「分析を実行」で再実行してください．
-              </div>
-            )}
-            {latestResult.hasPrompt && (
-              <div className="mt-3 pt-3 border-t border-border">
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 pointer-coarse:min-h-11"
-                  aria-expanded={showPromptId === "latest"}
-                  onClick={() => handleTogglePrompt("latest")}
-                >
-                  {showPromptId === "latest" ? "▼" : "▶"}
-                  プロンプトを表示
-                </button>
-                {showPromptId === "latest" && (
-                  <div className="bg-background border border-border rounded-lg p-3 mt-2 max-h-96 overflow-y-auto">
-                    <pre className="text-xs text-muted-foreground whitespace-pre-wrap wrap-anywhere tabular-nums">
-                      {failedPromptId === latestResult.id
-                        ? "プロンプトの読み込みに失敗しました．"
-                        : (prompts[latestResult.id] ?? "読み込み中...")}
-                    </pre>
-                  </div>
+          </div>
+
+          {bodyId && !hasBody ? (
+            <Card>
+              <CardContent className="flex flex-wrap items-center gap-2 text-sm">
+                {failedBodyId === bodyId ? (
+                  <>
+                    <p role="alert" className="text-danger">
+                      分析結果の読み込みに失敗しました．
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setFailedBodyId(null)}
+                    >
+                      再試行
+                    </Button>
+                  </>
+                ) : (
+                  <p role="status" className="text-muted-foreground">
+                    読み込み中...
+                  </p>
                 )}
+              </CardContent>
+            </Card>
+          ) : (
+            (selectedBody ?? (
+              <Card>
+                <CardContent className="text-sm text-muted-foreground">
+                  この分析には本文がありません．
+                </CardContent>
+              </Card>
+            ))
+          )}
+
+          {selectedResult.hasPrompt && (
+            <AnalysisPrompt
+              expanded={promptId === selectedResult.id}
+              failed={failedPromptId === selectedResult.id}
+              prompt={prompts[selectedResult.id]}
+              onToggle={() => togglePrompt(selectedResult.id)}
+            />
+          )}
+        </section>
+      ) : (
+        <Card>
+          <CardContent>
+            {history === null ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 text-sm text-muted-foreground"
+              >
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                読み込み中...
               </div>
+            ) : loadFailed ? (
+              <p role="alert" className="text-sm text-danger">
+                分析結果の読み込みに失敗しました．
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                分析結果はありません．「分析を実行」から始めてください．
+              </p>
             )}
           </CardContent>
         </Card>
       )}
-
-      {/* ── 分析履歴 ───────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>分析履歴</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {history === null ? (
-            <div
-              role="status"
-              className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
-            >
-              <Loader2 className="h-4 w-4 animate-spin" />
-              読み込み中...
-            </div>
-          ) : history.length === 0 ? (
-            <div className="text-sm text-muted-foreground text-center py-8">
-              分析履歴はありません．「分析を実行」から初めてください．
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {history.map(result => {
-                const isOpen = expandedId === result.id;
-
-                return (
-                  <div
-                    key={result.id}
-                    className={`border rounded-lg overflow-hidden transition-colors ${
-                      isOpen
-                        ? "border-border bg-muted/50"
-                        : "border-border hover:bg-muted"
-                    }`}
-                  >
-                    <div className="w-full flex items-center gap-2 px-4 py-3 text-left">
-                      {/* 行全体を <button> にすると削除ボタンのネストが無効な HTML になるため，
-                          展開操作と削除操作を兄弟の <button> に分離する */}
-                      <button
-                        type="button"
-                        className="flex flex-1 min-w-0 items-center justify-between gap-3 text-left cursor-pointer pointer-coarse:min-h-11"
-                        aria-expanded={isOpen}
-                        onClick={() => handleToggleExpand(result.id)}
-                      >
-                        <span className="flex items-center gap-3 min-w-0">
-                          <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <span className="block min-w-0">
-                            <span className="text-sm font-medium text-foreground">
-                              {formatJSTDateTime(result.analysisDate)}
-                            </span>
-                            {/* 失敗した分析は本文が空なので，文字数ではなく失敗と出す (ANA-5) */}
-                            <span className="block text-xs text-muted-foreground truncate">
-                              {result.status === "FAILED"
-                                ? "失敗（開くと理由を表示）"
-                                : `${result.contentLength}文字`}
-                            </span>
-                          </span>
-                        </span>
-                        {result.status === "COMPLETED" ? (
-                          <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
-                        ) : result.status === "FAILED" ? (
-                          <XCircle className="h-4 w-4 text-danger shrink-0" />
-                        ) : (
-                          <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
-                        )}
-                      </button>
-                      {/* 削除すると戻せないので，押しただけで消さずに確認を挟む (ANA-2) */}
-                      <DeleteConfirmDialog
-                        trigger={
-                          <button
-                            type="button"
-                            disabled={deletingId === result.id}
-                            className="p-2 text-muted-foreground hover:text-danger transition-colors cursor-pointer shrink-0 pointer-coarse:p-3.5"
-                            aria-label={`分析結果を削除（${formatJSTDateTime(
-                              result.analysisDate,
-                            )}）`}
-                          >
-                            {deletingId === result.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
-                            )}
-                          </button>
-                        }
-                        onConfirm={() => void handleDeleteAnalysis(result.id)}
-                      >
-                        {formatJSTDateTime(result.analysisDate)}{" "}
-                        の分析結果を削除しますか？この操作は取り消せません．
-                      </DeleteConfirmDialog>
-                    </div>
-
-                    {isOpen && (
-                      <div className="px-4 pb-4 border-t border-border pt-3">
-                        {result.id === latestResult?.id ? (
-                          latestBody
-                        ) : result.id in bodies ? (
-                          bodies[result.id]
-                        ) : failedBodyId === result.id ? (
-                          "分析結果の読み込みに失敗しました．"
-                        ) : (
-                          <div role="status">読み込み中...</div>
-                        )}
-                      </div>
-                    )}
-
-                    {isOpen && (
-                      <div className="px-4 pb-4 border-t border-border pt-3">
-                        <button
-                          type="button"
-                          className="text-xs text-muted-foreground hover:text-foreground transition-colors mb-2 flex items-center gap-1 pointer-coarse:min-h-11"
-                          aria-expanded={showPromptId === result.id}
-                          onClick={() => handleTogglePrompt(result.id)}
-                        >
-                          {showPromptId === result.id ? "▼" : "▶"}
-                          プロンプトを表示
-                        </button>
-                        {showPromptId === result.id && (
-                          <div className="bg-background border border-border rounded-lg p-3 max-h-96 overflow-y-auto">
-                            <pre className="text-xs text-muted-foreground whitespace-pre-wrap wrap-anywhere tabular-nums">
-                              {failedPromptId === result.id
-                                ? "プロンプトの読み込みに失敗しました．"
-                                : result.id in prompts
-                                  ? prompts[result.id] || "(プロンプトなし)"
-                                  : "読み込み中..."}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
