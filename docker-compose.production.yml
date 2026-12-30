@@ -44,7 +44,7 @@ services:
       - "host.docker.internal:host-gateway"
 
   db:
-    image: postgres:16.16-alpine
+    image: postgres:18.7-alpine
     container_name: my-assets-db
     restart: unless-stopped
     command: ["postgres", "-p", "5432"]
@@ -60,7 +60,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-my-assets}
       TZ: ${TZ:-Asia/Tokyo}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # 18 以降のイメージは PGDATA を /var/lib/postgresql/18/docker に置くので，その親を mount する．
+      # 16 から上げるときは scripts/upgrade-postgres-major.sh でデータを移す（README を参照）
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test:
         [

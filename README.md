@@ -22,7 +22,7 @@
 | フレームワーク | Next.js 16 (App Router), React 19 |
 | 言語 | TypeScript |
 | UI | Tailwind CSS 4, Radix UI, shadcn/ui, Recharts, Lucide React |
-| データベース | PostgreSQL 16, Prisma 7 |
+| データベース | PostgreSQL 18, Prisma 7 |
 | スクレイピング | Playwright |
 | CI/CD | GitHub Actions |
 | コンテナ | Docker / Docker Compose |
@@ -178,7 +178,7 @@ basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-
 1. **Build**: Docker イメージをビルドし，GitHub Container Registry (GHCR) へ push する．
 2. **Deploy**: Tailscale 経由でデプロイ先ホストへ接続し，compose ファイルを転送する．
 3. **Secrets Extraction**: ホスト側の `op` CLI を使用し，`OP_SERVICE_ACCOUNT_TOKEN` を用いて認証情報を抽出．`data/runtime/op-secrets.json` を生成する．
-4. **Backup**: マイグレーションの前に `pg_dump` で DB をダンプし，デプロイ先の `data/backups/` に保存する（デプロイで取ったものは新しい 10 件を残す）．
+4. **Backup**: マイグレーションの前に `pg_dump` で DB をダンプし，デプロイ先の `data/backups/` に保存する（デプロイで取ったものは新しい 10 件を残す）．`postgres_data` に PostgreSQL 16 の形式のデータが残っている場合は，db を作り直す前にデプロイを止める（[PostgreSQL のメジャー版の更新](#postgresql-のメジャー版の更新)）．
 5. **Migrate**: `docker compose run --rm app prisma migrate deploy` でマイグレーションを適用する．
 6. **Update**: `docker compose up -d --force-recreate --remove-orphans` を実行して反映する．
 
@@ -213,6 +213,32 @@ docker compose start app
 ```
 
 app の起動時には，`Dockerfile` の `CMD` が `prisma migrate deploy` を実行する．失敗したマイグレーションを戻すために復元したときは，同じイメージで起動すると同じマイグレーションがもう一度適用される．`docker compose start app` の代わりに，前の commit のイメージ（`IMAGE_TAG=<前の commit SHA> docker compose up -d app`）で起動する．
+
+### PostgreSQL のメジャー版の更新
+
+PostgreSQL はメジャー版が変わるとデータディレクトリを読めないので，image のタグを変えるだけでは起動しない．また，18 以降のイメージは `PGDATA` を `/var/lib/postgresql/18/docker` に置くので，compose は volume を `/var/lib/postgresql` に mount する．16 の volume をそのまま渡すと，18 のイメージは空の DB を作らずにエラーで止まる．
+
+16 から 18 へは，`scripts/upgrade-postgres-major.sh` でダンプとリストアによって移す．volume の名前は変えない．スクリプトは次の順に進め，どこかで失敗すると止まる．
+
+1. app を止め，各テーブルの行数を数えてから `data/backups/my-assets-pg16-upgrade-<日時>.dump` にダンプする．
+2. db を止め，volume を丸ごと `<volume>_pg16_backup` へ複製し，全ファイルのチェックサムを照合する．
+3. volume を空にして 18 で初期化し，ダンプをリストアして，行数が一致することを確かめる．
+
+デプロイ先では，16 の db が動いている状態で次を実行する．デプロイは，移行が済むまで Backup の手前で止まる．
+
+```sh
+cd <DEPLOY_TARGET>
+bash scripts/upgrade-postgres-major.sh
+IMAGE_TAG=<動いている app の commit SHA> docker compose up -d   # 18 の compose ファイルで起動する
+```
+
+開発環境でも，18 の compose ファイルで `mise run dev` を実行する前に，16 の `my-assets-db` を起動した状態で同じスクリプトを実行する（`my-assets-app` がなければ app の停止は飛ばす）．
+
+18 で問題が出たときは，app と db を止め，退避した volume から戻して 16 の compose ファイルで起動する．退避した volume とダンプは自動では消さないので，18 での運用が落ち着いてから `docker volume rm <volume>_pg16_backup` で消す．
+
+```sh
+docker run --rm -v <volume>:/to -v <volume>_pg16_backup:/from:ro postgres:16.16-alpine sh -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/'
+```
 
 ### 本番の前段（Cloudflare と Basic 認証）
 

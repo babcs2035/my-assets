@@ -139,7 +139,8 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Upload compose file
+      # The upgrade script is run by hand on the host when the PostgreSQL major version changes
+      - name: Upload compose file and database upgrade script
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -147,7 +148,7 @@ jobs:
           key: ${{ secrets.DEPLOY_KEY }}
           port: ${{ secrets.DEPLOY_PORT }}
           target: ${{ secrets.DEPLOY_TARGET }}
-          source: "docker-compose.production.yml"
+          source: "docker-compose.production.yml,scripts/upgrade-postgres-major.sh"
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
@@ -296,6 +297,13 @@ jobs:
             '
 
             docker compose pull --quiet
+
+            # PostgreSQL 16 kept its data at the volume root. The 18 image refuses to start on such a volume,
+            # and up --wait db below would already have replaced the running 16 container, so stop here instead
+            if ! docker compose run --rm --no-deps -T --entrypoint sh db -c 'test ! -s /var/lib/postgresql/PG_VERSION'; then
+              echo "ERROR: postgres_data still holds PostgreSQL 16 data. Run scripts/upgrade-postgres-major.sh in ${{ secrets.DEPLOY_TARGET }} first (see README)." >&2
+              exit 1
+            fi
 
             # Dump the database before migrating: the postgres_data volume is the only copy of the data, and
             # migrate deploy cannot roll back a failed migration. --wait starts db on the first deploy and waits for its healthcheck.

@@ -64,7 +64,7 @@ services:
         condition: service_healthy
 
   db:
-    image: postgres:16.16-alpine
+    image: postgres:18.7-alpine
     container_name: my-assets-db
     restart: unless-stopped
     # postgres のエラーログには失敗した SQL の値が出ることがあるので，app と同じく上限を設ける
@@ -79,7 +79,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-my-assets}
       TZ: Asia/Tokyo
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # 18 以降のイメージは PGDATA を /var/lib/postgresql/18/docker に置くので，その親を mount する．
+      # 16 から上げるときは scripts/upgrade-postgres-major.sh でデータを移す（README を参照）
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
