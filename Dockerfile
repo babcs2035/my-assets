@@ -5,15 +5,15 @@
 # ==============================================================================
 FROM node:26.15.1-slim AS base
 ARG TARGETARCH
-ARG PNPM_VERSION=12.23.0
+ARG PNPM_VERSION=12.31.0
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 ENV PNPM_CONFIG_NODE_LINKER=hoisted
 RUN <<'SH'
 set -eu
 case "$TARGETARCH" in
-  amd64) pnpm_arch=x64; digest=b515e29f2ac1adc0fbe63173414a6682827baff24f17e7ad3476821bdef236ac ;;
-  arm64) pnpm_arch=arm64; digest=dd03f7616625ff8f13d952f641f0864a2300d73d0a751a682737615bd9f9a7a2 ;;
+  amd64) pnpm_arch=x64; digest=d944b01e5fd762fef32b70e8ffcfbf52ff59d3c4d68f3c0b0122a4d24ca07c6a ;;
+  arm64) pnpm_arch=arm64; digest=5bc2b54b4840527a9490445953c73c15613042f90a17a046aa80d01ea7677327 ;;
   *) exit 1 ;;
 esac
 node --input-type=module - "https://github.com/pnpm/pnpm/releases/download/v$PNPM_VERSION/pnpm-linux-$pnpm_arch.tar.gz" <<'JS'
