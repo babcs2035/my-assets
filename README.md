@@ -171,22 +171,35 @@ basePath が `/my-assets` のため，ブラウザで `http://localhost:3000/my-
 
 ## デプロイ (GitHub Actions)
 
-`main` への push により，`.github/workflows/ci-cd.yml` が自動実行される（PR には `ci-checks`（biome / tsc / vitest / `next build`）と，push しない amd64 の Docker ビルド確認 `docker-build-check` が実行される）．
+`.github/workflows/ci-cd.yml` は，すべてのジョブを self-hosted runner（`back-ktak-dev`，amd64）で実行する．
+
+| 起動のきっかけ | ジョブ |
+| :--- | :--- |
+| `main` への push，`main` での手動実行（`workflow_dispatch`） | `check` → `image`（amd64 と arm64 を build して GHCR へ push）→ `deploy` |
+| このリポジトリのブランチからの PR | `check` → `image`（amd64 だけを build し，push しない） |
+| fork からの PR | 実行しない（公開リポジトリの self-hosted runner で外部のコードを動かさないため） |
+
+- `check`: pre-commit hook と同じ `mise run check`（prisma generate，biome ci，tsc，vitest）を実行する．`next build` は `image` の中で走る．
+- `image`: runner に常駐する専用の builder `my-assets`（docker-container ドライバ）で build する．層のキャッシュは builder が持つので，外へは書き出さない．build の後に `docker buildx prune --max-used-space 128GB` で上限を超えた分を消す．arm64 は QEMU で build する．
+- runner のホストは tailnet に参加済みなので，`deploy` は Tailscale のステップなしで `DEPLOY_HOST` へ接続する．
 
 ### デプロイフロー
 
-1. **Build**: Docker イメージをビルドし，GitHub Container Registry (GHCR) へ push する．
-2. **Deploy**: Tailscale 経由でデプロイ先ホストへ接続し，compose ファイルを転送する．
-3. **Secrets Extraction**: ホスト側の `op` CLI を使用し，`OP_SERVICE_ACCOUNT_TOKEN` を用いて認証情報を抽出．`data/runtime/op-secrets.json` を生成する．
-4. **Backup**: マイグレーションの前に `pg_dump` で DB をダンプし，デプロイ先の `data/backups/` に保存する（デプロイで取ったものは新しい 10 件を残す）．`postgres_data` に PostgreSQL 16 の形式のデータが残っている場合は，db を作り直す前にデプロイを止める（[PostgreSQL のメジャー版の更新](#postgresql-のメジャー版の更新)）．
-5. **Migrate**: `docker compose run --rm app prisma migrate deploy` でマイグレーションを適用する．
-6. **Update**: `docker compose up -d --force-recreate --remove-orphans` を実行して反映する．
+`deploy` は，compose ファイルと `scripts/deploy.sh`，`scripts/extract-op-secrets.py`，`scripts/upgrade-postgres-major.sh` をデプロイ先へ送り，`scripts/deploy.sh` を実行する．`deploy.sh` は次の順に進む．
+
+1. **Secrets Extraction**: `scripts/extract-op-secrets.py` がホストの `op` CLI と `OP_SERVICE_ACCOUNT_TOKEN` で認証情報を取り出し，`data/runtime/op-secrets.json` を生成する．
+2. **Pull**: push した commit のイメージ（`IMAGE_TAG` = commit SHA）を取得する．
+3. **Backup**: マイグレーションの前に `pg_dump` で DB をダンプし，デプロイ先の `data/backups/` に保存する（デプロイで取ったものは新しい 10 件を残す）．`postgres_data` に PostgreSQL 16 の形式のデータが残っている場合は，db を作り直す前にデプロイを止める（[PostgreSQL のメジャー版の更新](#postgresql-のメジャー版の更新)）．
+4. **Migrate**: `docker compose run --rm app prisma migrate deploy` でマイグレーションを適用する．
+5. **Update**: `docker compose up -d --no-deps --force-recreate --wait app` で app だけを作り直し，healthy になるまで待つ．db は，compose の定義が変わったときだけ Backup の段階で作り直される．
 
 ### 必要な環境変数・Secrets
 
 #### GitHub Secrets
 - `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_PORT`, `DEPLOY_TARGET`
-- `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`: Tailscale 経由のホスト接続用
+
+#### GitHub の設定
+- Settings → Actions → General で，fork の PR の workflow の実行承認を「Require approval for all external contributors」にする（API での値は `all_external_contributors`）．workflow の条件に加えて，fork の PR を二重に止める．
 
 #### デプロイ先 `.env`
 - `POSTGRES_PASSWORD`: DB パスワード（必須）．app の `DATABASE_URL` は compose が `POSTGRES_*` から組み立てるので，`.env` に `DATABASE_URL` は要らない
