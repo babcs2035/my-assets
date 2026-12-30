@@ -7,7 +7,6 @@ import "./globals.css";
 import { AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import logger from "@/lib/logger";
 
 /**
  * root layout で発生したエラーを表示するエラーバウンダリコンポーネントである．
@@ -20,8 +19,9 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  // サーバー用の @/lib/logger を import しない理由は error.tsx と同じである
   useEffect(() => {
-    logger.error(
+    console.error(
       { err: error },
       "🚨 Root layout error captured by global error boundary",
     );

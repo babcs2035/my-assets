@@ -5,7 +5,6 @@
 import { AlertTriangle } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import logger from "@/lib/logger";
 
 /**
  * クライアントサイドのエラーを表示するエラーバウンダリコンポーネントである．
@@ -19,8 +18,11 @@ export default function RouteError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // @/lib/logger は pino-pretty の worker を使うサーバー用なので import しない．
+  // Next.js 16.5 では，prerender の際にその transport を解決できず build が失敗する．
+  // ブラウザの pino も console.error に出すだけなので，ブラウザでの出力は同じである
   useEffect(() => {
-    logger.error(
+    console.error(
       { err: error },
       "🚨 Client-side error captured by error boundary",
     );
