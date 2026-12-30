@@ -76,16 +76,14 @@ ENV PATH="/app/node_modules/.bin:$PATH"
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs nextjs
 
-# Copy standalone build
-COPY --from=build-cache --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=build-cache --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=build-cache --chown=nextjs:nodejs /app/public ./public
-COPY --from=build-cache --chown=nextjs:nodejs /app/prisma ./prisma
-COPY --from=build-cache --chown=nextjs:nodejs /app/prisma.config.ts ./
-# Copy node_modules for prisma/config and @prisma/config subpath imports (needed by prisma.config.ts)
-COPY --from=build-cache --chown=nextjs:nodejs /app/node_modules ./node_modules
+# 層の順序: lockfile が変わったときだけ変わる層を先に，commit ごとに変わるアプリの成果物を後に置く．
+# ソースだけの変更では，QEMU で遅い arm64 の apt-get と install-deps の層もキャッシュから読める．
+
+# node_modules for the prisma CLI (migrate deploy), tsx (seed), and the prisma/config imports of prisma.config.ts.
+# Taken from development, which comes before COPY . ., so the layer is reused until the lockfile changes
+COPY --from=development --chown=nextjs:nodejs /app/node_modules ./node_modules
 # Copy Playwright binaries
-COPY --from=build-cache --chown=nextjs:nodejs /opt/playwright /home/nextjs/.cache/ms-playwright
+COPY --from=development --chown=nextjs:nodejs /opt/playwright /home/nextjs/.cache/ms-playwright
 
 # ロックファイルと同じ Playwright で Chromium のシステム依存関係を入れる．
 RUN apt-get update && apt-get install -y tzdata openssl \
@@ -98,6 +96,15 @@ RUN apt-get update && apt-get install -y tzdata openssl \
 # (WORKDIR, .cache, and the parents COPY made for the Playwright cache); chown -R would duplicate ~2 GB of layers
 RUN mkdir -p .cache \
     && chown nextjs:nodejs /app /app/.cache /home/nextjs /home/nextjs/.cache
+
+# Copy standalone build. Its traced node_modules files are the same files as above
+COPY --from=build-cache --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=build-cache --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=build-cache --chown=nextjs:nodejs /app/public ./public
+COPY --from=build-cache --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=build-cache --chown=nextjs:nodejs /app/prisma.config.ts ./
+# prisma generate in pnpm build writes only node_modules/.prisma; seed needs the whole generated client
+COPY --from=build-cache --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 
 # Switch to non-root user
 USER nextjs
