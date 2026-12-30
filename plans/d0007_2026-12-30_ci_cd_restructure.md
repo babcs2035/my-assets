@@ -95,3 +95,7 @@ jobs:
 - self-hosted runner での各ジョブの動作と時間．`mise-action` での mise のインストール，builder `my-assets` の初回作成，QEMU での arm64 の build，GHCR への push を含む．
 - runner のホストから `DEPLOY_HOST` への scp と ssh．DEPLOY_HOST の値は secrets にあるので見ていない．runner のホストから `ktak-dev:22` に届くことは確かめた．
 - `scripts/deploy.sh` の本番での通しの実行．
+
+### push の後の実行
+
+- 1 回目（`710ca43`，run 52755334470）: `check` は 24 秒で通った．`image` は arm64 の `prisma generate` で失敗した（d0006 の UPG-9）．`deploy` は skip され，本番は変わっていない．

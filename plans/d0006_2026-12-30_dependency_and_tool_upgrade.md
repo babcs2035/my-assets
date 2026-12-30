@@ -10,7 +10,7 @@
 | `f89ef46` | Next.js 16.4.6 → 16.5.3．`error.tsx` と `global-error.tsx` は pino をやめて `console.error` を使う（UPG-5） |
 | `355f3b6` | TypeScript 7.0.2 → 7.1.2 |
 | `ce3ca3b` | Radix UI 一式，Biome 2.6.12，Playwright 1.66.1，lucide-react，recharts，vite などのパッチ版とマイナー版．`biome.json` の `$schema` と `tailwind-merge` の override の下限を合わせた |
-| `d59155a` | Node.js 24.22.3 → 26.15.1（Active LTS）．`node:26.15.1-slim` は Debian 13（trixie） |
+| `d59155a` | Node.js 24.22.3 → 26.15.1（Active LTS）．`node:26.15.1-slim` は Debian 13（trixie）．後に `b057843` で 24.24.0 にした（UPG-9） |
 | `0024a79` | pnpm 12.23.0 → 12.31.0（`package.json`，`mise.toml`，`Dockerfile` の版と digest） |
 | `828e4cc` | `jdx/mise-action` v5.3.0 → v5.8.0．他の Actions と binfmt はすでに最新 |
 | `7d6a1f6` | PostgreSQL 16.16 → 18.7．移行スクリプト，デプロイの安全装置，README の手順 |
@@ -74,3 +74,10 @@
 - `packageManager` を変えた後は，sandbox の中の `pnpm view` も pnpm 本体の取得のためにストアのロックを必要とする．
 - 開発機の `my-assets_postgres_data` はまだ 16 のままである．18 の compose ファイルで `mise run dev` を実行する前に，移行スクリプトを実行する必要がある．
 - 本番の app のログには，移行の前（2026-12-10〜17）の LLM 分析とスクレイピングの失敗が残っている．今回の変更とは関係ない．
+
+### UPG-9（High，対応済み）: Node 26 は QEMU の arm64 エミュレーションで壊れた結果を返す
+
+- **事実**: self-hosted runner（amd64）で arm64 のイメージを QEMU（`tonistiigi/binfmt` の `qemu-v10.2.3`．安定版の最新）で build すると，Node 26.15.1 の `prisma generate` が `Unable to parse JSON` で失敗する．JSON が切れる位置は実行ごとに違い，3 回とも失敗した．同じマシンと QEMU で `node:24.22.3-slim` にすると 3 回とも成功した．V8 のフラグ（`--liftoff-only`，`--no-liftoff`，`--no-opt`，`--no-sparkplug --no-maglev`，`--single-threaded` など）では直らなかった．GitHub のホスト型 runner の QEMU と Node 24 の組み合わせでは，これまで問題なく build できていた．
+- **影響**: build が失敗する．壊れる位置が毎回違うので，他の build の成果物が気づかれないまま壊れるおそれもある．
+- **対応**: `b057843` で Node.js 24.24.0（24 系の最新．Maintenance LTS で 2028-04-30 まで）に戻した．`node:24.24.0-slim` は Debian 12 である．runner で amd64 と arm64 の build が通り，ローカルでも検査，テスト，`next build` が通る．
+- **Node 26 に上げる条件**: arm64 を QEMU なしで build できるようになること（arm64 のネイティブの builder），または QEMU か Node の修正で上の再現の手順が通るようになること．
