@@ -104,3 +104,7 @@ jobs:
   - `image` 187 秒．このうち build と push が 128 秒，QEMU のセットアップが 34 秒．Node 24 への変更で arm64 の依存の層を作り直した．
   - `deploy` 132 秒．このうち pull が 75 秒（base イメージが変わり，全層を取り直した），バックアップが 1 秒，migrate が 3 秒（改修前は 15 秒），app の healthy までが 14 秒（改修前は 20 秒）．db は作り直されなかった．
   - ktak-dev では，`294d63c` の app（Node v24.24.0，Debian 12）が healthy で，DB を読む 6 つのページが 200 を返す．deploy の後の app と db のログに ERROR はない．op-secrets.json は更新後の 2 項目で作り直され，app から読める．
+- 3 回目（`a8ed722`，run 52761336782．ドキュメントだけの変更で，依存の層はキャッシュから読む）: すべて成功し，合計 3.2 分．
+  - `check` 16 秒．
+  - `image` 124 秒．このうち build と push が 60 秒，QEMU のセットアップが 35 秒．
+  - `deploy` 45 秒．このうちデプロイのスクリプトが 28 秒．
