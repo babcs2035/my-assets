@@ -51,7 +51,8 @@ SQL
 wait_until_ready() {
   local container="$1"
   for _ in $(seq 1 "$READY_TIMEOUT_SECONDS"); do
-    if docker logs "$container" 2>&1 | grep -q 'PostgreSQL init process complete' \
+    # Process substitution instead of a pipe: under pipefail, grep -q exiting early can fail docker logs with SIGPIPE
+    if grep -q 'PostgreSQL init process complete' < <(docker logs "$container" 2>&1) \
       && docker exec "$container" sh -c 'pg_isready -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
       return 0
     fi
