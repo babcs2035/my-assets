@@ -27,7 +27,7 @@
 | CI/CD | GitHub Actions |
 | コンテナ | Docker / Docker Compose |
 | 型チェッカー | tsc |
-| Linter / Formatter | Biome 2.5 |
+| Linter / Formatter | Biome 2.6 |
 | テスト | Vitest 5 |
 | タスクランナー | mise |
 
