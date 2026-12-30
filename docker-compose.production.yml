@@ -24,6 +24,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 120s
+      # start_period の間は 2 秒ごとに確かめ，起動したらすぐ healthy にする（deploy.sh の up --wait がこれを待つ）
+      start_interval: 2s
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     environment:
