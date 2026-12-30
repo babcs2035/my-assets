@@ -99,3 +99,8 @@ jobs:
 ### push の後の実行
 
 - 1 回目（`710ca43`，run 52755334470）: `check` は 24 秒で通った．`image` は arm64 の `prisma generate` で失敗した（d0006 の UPG-9）．`deploy` は skip され，本番は変わっていない．
+- 2 回目（`294d63c`，run 52759706551）: すべて成功し，合計 5.8 分（改修前は 13.8 分）．
+  - `check` 22 秒．
+  - `image` 187 秒．このうち build と push が 128 秒，QEMU のセットアップが 34 秒．Node 24 への変更で arm64 の依存の層を作り直した．
+  - `deploy` 132 秒．このうち pull が 75 秒（base イメージが変わり，全層を取り直した），バックアップが 1 秒，migrate が 3 秒（改修前は 15 秒），app の healthy までが 14 秒（改修前は 20 秒）．db は作り直されなかった．
+  - ktak-dev では，`294d63c` の app（Node v24.24.0，Debian 12）が healthy で，DB を読む 6 つのページが 200 を返す．deploy の後の app と db のログに ERROR はない．op-secrets.json は更新後の 2 項目で作り直され，app から読める．
