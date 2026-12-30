@@ -1,5 +1,5 @@
 [tools]
-node = "26.15.1"
+node = "24.24.0"
 # pnpm 12 の npm パッケージは postinstall で bin をネイティブバイナリに置き換える．
 # mise の npm バックエンド（aube）は lifecycle scripts を実行せず壊れた bin が残るので，ビルド済みバイナリを取る aqua を使う
 "aqua:pnpm/pnpm" = "12.31.0"
