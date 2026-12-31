@@ -163,7 +163,7 @@ export function AccountDetailPageContent({
                   <div className="mt-2.5 space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">数量</span>
-                      <span className="tabular-nums text-secondary-foreground">
+                      <span className="type-numeric text-secondary-foreground">
                         {/* 暗号資産の数量は小数点多目が必要なため桁数を拡大する */}
                         {c.quantity.toLocaleString("ja-JP", {
                           maximumFractionDigits: 8,
@@ -173,13 +173,13 @@ export function AccountDetailPageContent({
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">レート</span>
-                      <span className="tabular-nums text-secondary-foreground">
+                      <span className="type-numeric text-secondary-foreground">
                         {formatCurrency(c.price)}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm font-medium">
                       <span className="text-muted-foreground">評価額</span>
-                      <span className="tabular-nums text-foreground">
+                      <span className="type-numeric text-foreground">
                         {formatCurrency(c.valuation)}
                       </span>
                     </div>
@@ -214,13 +214,13 @@ export function AccountDetailPageContent({
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">ポイント数</span>
-                      <span className="tabular-nums text-foreground font-medium">
+                      <span className="type-numeric text-foreground font-medium">
                         {sa.pointDetail?.points.toLocaleString("ja-JP")}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">換算レート</span>
-                      <span className="tabular-nums text-muted-foreground">
+                      <span className="type-numeric text-muted-foreground">
                         ×{sa.pointDetail?.rate}
                       </span>
                     </div>

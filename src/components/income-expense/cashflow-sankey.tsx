@@ -194,7 +194,7 @@ export function CashflowSankey({
                         {displayName}
                       </span>
                     </span>
-                    <span className="tabular-nums font-bold text-foreground shrink-0">
+                    <span className="type-numeric font-bold text-foreground shrink-0">
                       {formatCurrency(node.value || 0)}
                     </span>
                   </div>
@@ -235,7 +235,7 @@ export function CashflowSankey({
                           流量
                         </span>
                       </span>
-                      <span className="tabular-nums font-bold text-foreground shrink-0">
+                      <span className="type-numeric font-bold text-foreground shrink-0">
                         {formatCurrency(link.value)}
                       </span>
                     </div>

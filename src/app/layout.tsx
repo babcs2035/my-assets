@@ -1,8 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { getSyncStatusView } from "@/actions/system";
 import { Toaster } from "@/components/ui/sonner";
+// フォントは npm パッケージ（lockfile で版を固定）から自前で配信し，ビルドと開発時に Google Fonts へ取りに行かない．
+// M PLUS 1p は日本語を約 120 個のファイルに分けて unicode-range 付きで宣言しており，ブラウザは表示する文字を含むファイルだけを取得する．
+// next/font/local は unicode-range ごとのファイルの分割を扱えないので，@fontsource の CSS をそのまま読み込む．
+// 太さは使っているものだけを読み込む（font-semibold の 600 は M PLUS 1p にないので，ブラウザは 700 を使う）．
+import "@fontsource/m-plus-1p/400.css";
+import "@fontsource/m-plus-1p/500.css";
+import "@fontsource/m-plus-1p/700.css";
+// Roboto Mono は可変フォントなので，1 つの CSS で 100 から 700 までの太さを扱える．
+import "@fontsource-variable/roboto-mono/wght.css";
+// font-family の割り当て（--font-sans，--font-mono，type-numeric）は globals.css で行う．
 import "./globals.css";
 import { AppSidebar } from "@/components/app-sidebar";
 import {
@@ -11,11 +20,6 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import logger from "@/lib/logger";
-
-/**
- * 基本となるフォント設定として Inter を使用する．
- */
-const inter = Inter({ subsets: ["latin"] });
 
 /**
  * Web アプリケーションのメタデータを定義する定数である．
@@ -65,7 +69,7 @@ export default async function RootLayout({
 
   return (
     <html lang="ja">
-      <body className={inter.className}>
+      <body>
         {/* キーボードユーザー向けスキップリンク（フォーカス時のみ表示） */}
         <a
           href="#main-content"

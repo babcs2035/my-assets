@@ -48,7 +48,7 @@ export function FinancialMetric({
       {children && (
         <div
           className={cn(
-            "col-span-full mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground tabular-nums sm:mt-2",
+            "col-span-full mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground type-numeric sm:mt-2",
             !featured && "justify-end sm:justify-start",
           )}
         >

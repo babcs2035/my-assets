@@ -256,7 +256,7 @@ export function AccountBalanceChart({
                               <span className="text-secondary-foreground">
                                 資産
                               </span>
-                              <span className="tabular-nums font-bold text-foreground">
+                              <span className="type-numeric font-bold text-foreground">
                                 {formatCurrency(p.assetTotal ?? 0)}
                               </span>
                             </div>
@@ -264,7 +264,7 @@ export function AccountBalanceChart({
                               <span className="text-secondary-foreground">
                                 負債
                               </span>
-                              <span className="tabular-nums font-bold text-foreground">
+                              <span className="type-numeric font-bold text-foreground">
                                 {formatCurrency(p.liabilityTotal ?? 0)}
                               </span>
                             </div>
@@ -272,7 +272,7 @@ export function AccountBalanceChart({
                               <span className="text-secondary-foreground">
                                 合計
                               </span>
-                              <span className="tabular-nums font-bold text-foreground">
+                              <span className="type-numeric font-bold text-foreground">
                                 {formatCurrency(p.balance)}
                               </span>
                             </div>
@@ -285,7 +285,7 @@ export function AccountBalanceChart({
                         <div className="mb-1.5 text-sm text-muted-foreground">
                           {String(payload[0].payload.date).replaceAll("-", "/")}
                         </div>
-                        <div className="tabular-nums text-sm font-bold text-foreground">
+                        <div className="type-numeric text-sm font-bold text-foreground">
                           {formatCurrency(payload[0].value as number)}
                         </div>
                       </div>

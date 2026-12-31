@@ -759,7 +759,7 @@ export function TransactionsContent({
                         </div>
                         <div className="flex flex-col items-end shrink-0 gap-1">
                           <div
-                            className={`tabular-nums font-semibold text-sm ${
+                            className={`type-numeric font-semibold text-sm ${
                               tx.isTransfer
                                 ? "text-primary"
                                 : tx.amount >= 0
@@ -963,7 +963,7 @@ export function TransactionsContent({
                             )}
                           </TableCell>
                           <TableCell
-                            className={`text-right tabular-nums font-bold ${
+                            className={`text-right type-numeric font-bold ${
                               tx.isTransfer
                                 ? "text-primary"
                                 : tx.amount >= 0

@@ -204,7 +204,7 @@ export function SyncStatus({
         <span className="font-medium">同期ステータス</span>
         <div className="flex items-center gap-1.5">
           {getStatusIcon()}
-          <span className="tabular-nums font-medium">{lastSyncText}</span>
+          <span className="type-numeric font-medium">{lastSyncText}</span>
         </div>
       </div>
     </div>

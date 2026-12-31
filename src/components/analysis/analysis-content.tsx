@@ -295,7 +295,7 @@ export function AnalysisContent({
                   {results.map((result, index) => (
                     <SelectItem key={result.id} value={result.id}>
                       <span className="inline-flex items-center gap-2">
-                        <span className="tabular-nums">
+                        <span className="type-numeric">
                           {formatJSTDateTime(result.analysisDate)}
                         </span>
                         {index === 0 && (

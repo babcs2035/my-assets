@@ -24,7 +24,7 @@ export function ChartBreakdownRow({
         />
         <span className="min-w-0 text-sm wrap-anywhere">{label}</span>
       </div>
-      <div className="flex min-w-0 flex-col items-end gap-x-2 text-right tabular-nums @sm:flex-row @sm:items-baseline">
+      <div className="flex min-w-0 flex-col items-end gap-x-2 text-right type-numeric @sm:flex-row @sm:items-baseline">
         <span className="text-sm font-medium wrap-anywhere">
           {formatCurrency(amount)}
         </span>

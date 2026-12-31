@@ -39,7 +39,7 @@ export function AnalysisMarkdown({
 
   return (
     <Card>
-      <CardContent className="prose prose-sm prose-invert max-w-none wrap-anywhere prose-headings:text-foreground prose-h2:type-section prose-h3:type-subheading prose-strong:text-foreground prose-code:text-secondary-foreground prose-code:bg-muted prose-code:rounded prose-code:px-1 prose-pre:bg-muted prose-pre:text-foreground prose-td:tabular-nums prose-a:text-primary">
+      <CardContent className="prose prose-sm prose-invert max-w-none wrap-anywhere prose-headings:text-foreground prose-h2:type-section prose-h3:type-subheading prose-strong:text-foreground prose-code:text-secondary-foreground prose-code:bg-muted prose-code:rounded prose-code:px-1 prose-pre:bg-muted prose-pre:text-foreground prose-td:type-numeric prose-a:text-primary">
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
           {content}
         </ReactMarkdown>

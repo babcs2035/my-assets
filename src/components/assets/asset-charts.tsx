@@ -57,7 +57,7 @@ export function AssetPieChart({
                 <div className="mb-1.5 text-sm text-muted-foreground">
                   {String(item.name ?? "")}
                 </div>
-                <div className="tabular-nums text-sm font-semibold text-foreground">
+                <div className="type-numeric text-sm font-semibold text-foreground">
                   {formatCurrency(Number(item.value ?? 0))}
                 </div>
               </div>
@@ -154,7 +154,7 @@ export function BalanceSheetChart({
                               ? "総負債"
                               : String(item.dataKey)}
                       </span>
-                      <span className="tabular-nums font-bold text-foreground">
+                      <span className="type-numeric font-bold text-foreground">
                         {formatCurrency(Number(item.value ?? 0))}
                       </span>
                     </div>

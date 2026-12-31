@@ -83,6 +83,11 @@
   --color-sidebar-ring: var(--color-ring);
   --color-chart-grid: var(--color-border);
   --color-chart-axis: var(--color-muted-foreground);
+  /* 文字は M PLUS 1p に揃え，数値（type-numeric）だけを Roboto Mono にする．
+     font-face は layout.tsx で読み込む @fontsource の CSS が定義する．
+     Roboto Mono には日本語の字形がないので，数値に混ざる「年」「件」などは M PLUS 1p で表示させる */
+  --font-sans: "M PLUS 1p", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Roboto Mono Variable", "M PLUS 1p", ui-monospace, monospace;
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --radius-lg: 0.5rem;
@@ -180,10 +185,15 @@
   @apply text-sm leading-snug font-semibold;
 }
 
+/* 金額，割合，日付などの数値を Roboto Mono で表示し，数字の幅を揃える． */
+@utility type-numeric {
+  @apply font-mono tabular-nums;
+}
+
 @utility type-metric {
-  @apply text-2xl leading-tight font-semibold tabular-nums break-words;
+  @apply text-2xl leading-tight font-semibold type-numeric break-words;
 }
 
 @utility type-metric-featured {
-  @apply text-3xl leading-tight font-semibold tabular-nums break-words sm:text-4xl;
+  @apply text-3xl leading-tight font-semibold type-numeric break-words sm:text-4xl;
 }

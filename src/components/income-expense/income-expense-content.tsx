@@ -413,7 +413,7 @@ export function IncomeExpenseContent({
                                       </span>
                                     )}
                                   </div>
-                                  <div className="tabular-nums text-sm font-semibold text-foreground">
+                                  <div className="type-numeric text-sm font-semibold text-foreground">
                                     {formatCurrency(Number(item.value ?? 0))}
                                   </div>
                                 </div>
@@ -505,7 +505,7 @@ export function IncomeExpenseContent({
                                       </span>
                                     )}
                                   </div>
-                                  <div className="tabular-nums text-sm font-semibold text-foreground">
+                                  <div className="type-numeric text-sm font-semibold text-foreground">
                                     {formatCurrency(Number(item.value ?? 0))}
                                   </div>
                                 </div>
@@ -664,7 +664,7 @@ export function IncomeExpenseContent({
                                     {labelMap[String(item.name)] ??
                                       String(item.name)}
                                   </span>
-                                  <span className="tabular-nums font-bold text-foreground">
+                                  <span className="type-numeric font-bold text-foreground">
                                     {formatCurrency(
                                       // 支出は棒を下向きに描くため負の値で持っているが，金額は正で見せる
                                       item.dataKey === "expense"
@@ -818,7 +818,7 @@ export function IncomeExpenseContent({
                                   {labelMap[String(item.name)] ??
                                     String(item.name)}
                                 </span>
-                                <span className="tabular-nums font-bold text-foreground">
+                                <span className="type-numeric font-bold text-foreground">
                                   {formatCurrency(
                                     // 支出は棒を下向きに描くため負の値で持っているが，金額は正で見せる
                                     item.dataKey === "expense"

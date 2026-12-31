@@ -252,10 +252,10 @@ export function AssetsContent({
                             {assetTypeLabel(a.type)}
                           </span>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums font-medium text-foreground">
+                        <TableCell className="whitespace-nowrap text-right type-numeric font-medium text-foreground">
                           {formatCurrency(a.amount)}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums text-secondary-foreground">
+                        <TableCell className="whitespace-nowrap text-right type-numeric text-secondary-foreground">
                           {pct}%
                         </TableCell>
                       </TableRow>

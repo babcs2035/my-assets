@@ -98,7 +98,7 @@ export function HoldingTrendChart({
               </span>
               {latestPoint && (
                 <span
-                  className={`font-medium tabular-nums ${isPositive ? "text-success" : "text-danger"}`}
+                  className={`font-medium type-numeric ${isPositive ? "text-success" : "text-danger"}`}
                 >
                   {totalGainLossRate >= 0 ? "+" : ""}
                   {totalGainLossRate.toFixed(2)}%
@@ -199,7 +199,7 @@ export function HoldingTrendChart({
                             <span className="text-secondary-foreground">
                               取得価額
                             </span>
-                            <span className="tabular-nums font-bold text-primary">
+                            <span className="type-numeric font-bold text-primary">
                               {formatCurrency(p.acquisitionCost)}
                             </span>
                           </div>
@@ -207,7 +207,7 @@ export function HoldingTrendChart({
                             <span className="text-secondary-foreground">
                               評価額
                             </span>
-                            <span className="tabular-nums font-bold text-foreground">
+                            <span className="type-numeric font-bold text-foreground">
                               {formatCurrency(p.valuation)}
                             </span>
                           </div>
@@ -216,7 +216,7 @@ export function HoldingTrendChart({
                               <span className="text-secondary-foreground">
                                 基準価額
                               </span>
-                              <span className="tabular-nums font-bold text-foreground">
+                              <span className="type-numeric font-bold text-foreground">
                                 {formatCurrency(p.unitPrice)}
                               </span>
                             </div>
@@ -226,7 +226,7 @@ export function HoldingTrendChart({
                               評価損益
                             </span>
                             <span
-                              className={`tabular-nums font-bold ${p.gainLoss >= 0 ? "text-success" : "text-destructive"}`}
+                              className={`type-numeric font-bold ${p.gainLoss >= 0 ? "text-success" : "text-destructive"}`}
                             >
                               {formatCurrency(p.gainLoss)}
                             </span>
@@ -236,7 +236,7 @@ export function HoldingTrendChart({
                               損益率
                             </span>
                             <span
-                              className={`tabular-nums font-bold ${p.gainLossRate >= 0 ? "text-success" : "text-destructive"}`}
+                              className={`type-numeric font-bold ${p.gainLossRate >= 0 ? "text-success" : "text-destructive"}`}
                             >
                               {`${p.gainLossRate >= 0 ? "+" : ""}${p.gainLossRate.toFixed(2)}%`}
                             </span>

@@ -177,7 +177,7 @@ export function HoldingTable({
             <TableCell className="whitespace-nowrap text-muted-foreground text-sm">
               {h.account}
             </TableCell>
-            <TableCell className="whitespace-nowrap text-right tabular-nums text-secondary-foreground">
+            <TableCell className="whitespace-nowrap text-right type-numeric text-secondary-foreground">
               {/* 暗号資産の数量は小数点多目が必要なため桁数を拡大する */}
               {h.quantity.toLocaleString("ja-JP", {
                 maximumFractionDigits: 8,
@@ -185,20 +185,20 @@ export function HoldingTable({
             </TableCell>
             {showDetails && (
               <>
-                <TableCell className="whitespace-nowrap text-right tabular-nums font-medium text-foreground">
+                <TableCell className="whitespace-nowrap text-right type-numeric font-medium text-foreground">
                   {formatCurrency(h.acquisitionCost)}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums text-secondary-foreground">
+                <TableCell className="whitespace-nowrap text-right type-numeric text-secondary-foreground">
                   {formatCurrency(h.unitPrice)}
                 </TableCell>
               </>
             )}
-            <TableCell className="whitespace-nowrap text-right tabular-nums font-medium text-foreground">
+            <TableCell className="whitespace-nowrap text-right type-numeric font-medium text-foreground">
               {formatCurrency(h.valuation)}
             </TableCell>
             {showDetails && (
               <TableCell
-                className={`whitespace-nowrap text-right tabular-nums ${
+                className={`whitespace-nowrap text-right type-numeric ${
                   h.dayBeforeRatio == null || h.dayBeforeRatio === 0
                     ? "text-muted-foreground"
                     : h.dayBeforeRatio > 0
@@ -213,14 +213,14 @@ export function HoldingTable({
               </TableCell>
             )}
             <TableCell
-              className={`whitespace-nowrap text-right tabular-nums ${h.gainLoss >= 0 ? "text-success" : "text-danger"}`}
+              className={`whitespace-nowrap text-right type-numeric ${h.gainLoss >= 0 ? "text-success" : "text-danger"}`}
             >
               {formatSignedCurrency(h.gainLoss)}
             </TableCell>
             {/* 取得価額が 0 の銘柄 (ポイント運用や株式分割の端数など) は損益率を計算できず，
                 MoneyForward は 0 を返す．緑の「+0.00%」だと損益ゼロに見えるので「—」を出す (ACC-14) */}
             <TableCell
-              className={`whitespace-nowrap text-right tabular-nums ${
+              className={`whitespace-nowrap text-right type-numeric ${
                 h.acquisitionCost === 0
                   ? "text-muted-foreground"
                   : h.gainLossRate >= 0

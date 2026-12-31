@@ -163,7 +163,7 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                             {sa.currentName}
                           </span>
                         </span>
-                        <span className="shrink-0 tabular-nums text-secondary-foreground">
+                        <span className="shrink-0 type-numeric text-secondary-foreground">
                           {formatCurrency(sa.balance)}
                         </span>
                       </div>
@@ -210,7 +210,7 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                                   {formatJSTDate(b.billingDate)}
                                 </span>
                               </div>
-                              <span className="tabular-nums text-danger text-sm shrink-0 ml-2">
+                              <span className="type-numeric text-danger text-sm shrink-0 ml-2">
                                 {formatCurrency(b.amount)}
                               </span>
                             </div>
@@ -220,7 +220,7 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                               <span className="text-secondary-foreground">
                                 今月合計
                               </span>
-                              <span className="tabular-nums text-danger">
+                              <span className="type-numeric text-danger">
                                 {formatCurrency(thisMonthTotal)}
                               </span>
                             </div>

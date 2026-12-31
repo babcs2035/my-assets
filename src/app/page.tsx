@@ -240,7 +240,7 @@ async function DashboardContent() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between sm:block sm:text-right w-full sm:w-auto">
-                    <div className="text-warning tabular-nums text-sm font-semibold">
+                    <div className="text-warning type-numeric text-sm font-semibold">
                       {p.points.toLocaleString("ja-JP")} pt
                     </div>
                     <div className="text-xs text-warning">
@@ -415,22 +415,22 @@ async function DashboardAssetComposition({
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm font-medium text-foreground">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm font-medium text-foreground">
                       {formatCurrency(current)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm text-secondary-foreground">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm text-secondary-foreground">
                       {pct}%
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
                       {renderChange(current, yesterday)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
                       {renderChange(current, weekAgo)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
                       {renderChange(current, monthAgo)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
                       {renderChange(current, yearAgo)}
                     </TableCell>
                   </TableRow>

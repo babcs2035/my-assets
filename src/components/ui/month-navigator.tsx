@@ -87,7 +87,7 @@ export function MonthNavigator({
         >
           <SelectTrigger
             size="sm"
-            className="h-9 w-24 gap-1 px-2 tabular-nums sm:w-32"
+            className="h-9 w-24 gap-1 px-2 type-numeric sm:w-32"
             aria-label="年"
           >
             <SelectValue />
@@ -106,7 +106,7 @@ export function MonthNavigator({
         >
           <SelectTrigger
             size="sm"
-            className="h-9 w-20 gap-1 px-2 tabular-nums"
+            className="h-9 w-20 gap-1 px-2 type-numeric"
             aria-label="月"
           >
             <SelectValue />

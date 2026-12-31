@@ -187,7 +187,7 @@ export function AccountSubAccountManager({
             <p className="text-sm font-medium text-foreground wrap-anywhere">
               {sa.currentName}
             </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-xs text-muted-foreground type-numeric">
               {formatCurrency(sa.balance)}
             </p>
           </div>

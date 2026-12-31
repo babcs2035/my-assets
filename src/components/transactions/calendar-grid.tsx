@@ -216,7 +216,7 @@ export function CalendarGrid({
               >
                 <span
                   className={cn(
-                    "flex items-baseline gap-1 text-sm font-semibold tabular-nums",
+                    "flex items-baseline gap-1 text-sm font-semibold type-numeric",
                     cell.isCurrentMonth
                       ? "text-foreground"
                       : "text-muted-foreground",
@@ -229,7 +229,7 @@ export function CalendarGrid({
                 </span>
 
                 {cell.isCurrentMonth && (
-                  <span className="contents text-right text-xs leading-tight tabular-nums @2xl:flex @2xl:w-full @2xl:flex-col @2xl:gap-1">
+                  <span className="contents text-right text-xs leading-tight type-numeric @2xl:flex @2xl:w-full @2xl:flex-col @2xl:gap-1">
                     <CalendarAmount amount={-(data?.expense ?? 0)} />
                     <CalendarAmount amount={data?.income ?? 0} />
                   </span>

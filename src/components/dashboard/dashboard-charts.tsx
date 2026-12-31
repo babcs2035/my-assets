@@ -270,7 +270,7 @@ export function DashboardAreaChart({
                                 />
                                 {label}
                               </span>
-                              <span className="tabular-nums font-bold text-foreground">
+                              <span className="type-numeric font-bold text-foreground">
                                 {formatCurrency(Number(item.value ?? 0))}
                               </span>
                             </div>
