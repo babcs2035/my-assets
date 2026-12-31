@@ -123,7 +123,8 @@ async function DashboardContent() {
 
   return (
     <>
-      <div className="grid gap-3 xl:grid-cols-[1fr_3fr]">
+      {/* 純資産は等幅の数字で 36 px と幅を取るので，1 列目を金額の幅より狭くしない（狭いと桁の途中で折り返す） */}
+      <div className="grid gap-3 xl:grid-cols-[minmax(max-content,1fr)_3fr]">
         <FinancialMetric
           label="純資産"
           value={formatCurrency(kpi.netWorth)}
