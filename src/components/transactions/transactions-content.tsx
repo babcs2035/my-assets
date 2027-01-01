@@ -540,7 +540,7 @@ export function TransactionsContent({
               id={LIST_HEADING_ID}
               // 振替設定の後にフォーカスを受けられるようにする (TX-18)
               tabIndex={-1}
-              className="flex scroll-mt-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 focus:outline-none"
+              className="flex scroll-mt-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 focus:outline-none"
             >
               明細一覧
             </CardTitle>
