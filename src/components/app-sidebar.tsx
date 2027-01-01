@@ -103,11 +103,11 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      {/* サイドバーヘッダー部分 */}
-      <SidebarHeader className="border-b border-sidebar-border px-3 py-3 pr-14 lg:pr-3 group-data-[collapsible=icon]:px-2">
+      {/* サイドバーヘッダー部分．スマホでは開いたメニューの区切り線がページのヘッダーと揃うよう，同じ 48px にする */}
+      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border px-3 py-0 pr-14 lg:h-auto lg:py-3 lg:pr-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton size="lg" asChild className="max-lg:p-1.5">
               <Link href="/">
                 <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-md">
                   <Image

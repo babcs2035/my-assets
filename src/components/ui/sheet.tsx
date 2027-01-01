@@ -60,8 +60,9 @@ const SheetContent = React.forwardRef<
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
-      {/* ナビゲーションのリンクに重なっても操作できるよう，閉じるボタンを手前に置く． */}
-      <SheetPrimitive.Close className="absolute right-2 top-[calc(0.5rem+env(safe-area-inset-top))] z-10 flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
+      {/* ナビゲーションのリンクに重なっても操作できるよう，閉じるボタンを手前に置く．
+          44px のボタンを，サイドバーの 48px のヘッダーの縦の中央に置く */}
+      <SheetPrimitive.Close className="absolute right-2 top-[calc(0.125rem+env(safe-area-inset-top))] z-10 flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">閉じる</span>
       </SheetPrimitive.Close>
