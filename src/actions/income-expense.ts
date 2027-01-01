@@ -1,7 +1,11 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
-import { buildCashflowSankey } from "@/lib/cashflow-sankey";
+import {
+  buildCashflowSankey,
+  type CategoryLevel,
+  groupByMainCategory,
+} from "@/lib/cashflow-sankey";
 import {
   EXPENSE_CATEGORY_COLORS,
   INCOME_CATEGORY_COLORS,
@@ -168,18 +172,24 @@ export async function getAnnualIncomeExpense(
   }));
 }
 
-/** 月次の内訳に，円グラフと Sankey 図の表示用データを添える． */
+/**
+ * 月次の内訳に，円グラフと Sankey 図の表示用データを添える．
+ * 大カテゴリーと小カテゴリーの切り替えで取り直さないよう，両方の単位の表示用データを返す
+ */
 export async function getMonthlyIncomeExpenseView(
   year: number,
   month: number,
 ): Promise<
   Awaited<ReturnType<typeof getMonthlyIncomeExpense>> & {
-    incomePieData: CategoryPiePoint[];
-    expensePieData: CategoryPiePoint[];
-    sankey: ReturnType<typeof buildCashflowSankey>;
+    views: Record<CategoryLevel, CategoryChartView>;
   }
 > {
   const totals = await getMonthlyIncomeExpense(year, month);
+  const mainTotals = {
+    ...totals,
+    incomeByCategory: groupByMainCategory(totals.incomeByCategory),
+    expenseByCategory: groupByMainCategory(totals.expenseByCategory),
+  };
 
   /** カテゴリー名と金額を，既存の色順で円グラフ用に整形する． */
   function pieData(
@@ -198,13 +208,29 @@ export async function getMonthlyIncomeExpenseView(
     });
   }
 
+  /** 同じ単位の内訳から，円グラフと Sankey 図のデータを作る． */
+  function chartView(cashflow: typeof totals): CategoryChartView {
+    return {
+      incomePieData: pieData(cashflow.incomeByCategory, INCOME_CATEGORY_COLORS),
+      expensePieData: pieData(
+        cashflow.expenseByCategory,
+        EXPENSE_CATEGORY_COLORS,
+      ),
+      sankey: buildCashflowSankey(cashflow),
+    };
+  }
+
   return {
     ...totals,
-    incomePieData: pieData(totals.incomeByCategory, INCOME_CATEGORY_COLORS),
-    expensePieData: pieData(totals.expenseByCategory, EXPENSE_CATEGORY_COLORS),
-    sankey: buildCashflowSankey(totals),
+    views: { main: chartView(mainTotals), sub: chartView(totals) },
   };
 }
+
+type CategoryChartView = {
+  incomePieData: CategoryPiePoint[];
+  expensePieData: CategoryPiePoint[];
+  sankey: ReturnType<typeof buildCashflowSankey>;
+};
 
 type CategoryPiePoint = {
   name: string;

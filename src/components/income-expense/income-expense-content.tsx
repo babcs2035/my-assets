@@ -22,6 +22,10 @@ import {
 import { ChartBreakdownRow } from "@/components/charts/chart-breakdown-row";
 import { ChartLegendContent } from "@/components/charts/chart-legend-content";
 import {
+  ChartTooltipCard,
+  type ChartTooltipRow,
+} from "@/components/charts/chart-tooltip-card";
+import {
   FinancialMetric,
   FinancialMetricGroup,
 } from "@/components/financial-metric";
@@ -30,6 +34,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { MonthNavigator } from "@/components/ui/month-navigator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { CategoryLevel } from "@/lib/cashflow-sankey";
 import { CHART_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
 import { CHART_MOTION } from "@/lib/chart-motion";
@@ -41,6 +47,53 @@ import {
 } from "@/lib/utils";
 
 type TrendData = Awaited<ReturnType<typeof getMonthlyIncomeExpenseView>>;
+type CategoryPiePoint =
+  TrendData["views"][CategoryLevel]["incomePieData"][number];
+
+/**
+ * 内訳の項目名を返す．未分類の取引は / のない「未分類」にまとまり subCategory が null になるため，
+ * 「未分類 / 未分類」と重ねて表示しない
+ */
+function categoryLabel(point: CategoryPiePoint): string {
+  return point.subCategory
+    ? `${point.mainCategory} / ${point.subCategory}`
+    : point.mainCategory;
+}
+
+const TREND_SERIES_LABELS: Readonly<Record<string, string>> = {
+  income: "収入",
+  expense: "支出",
+  balance: "収支",
+};
+
+/** 月別・年間の収支推移の tooltip に，系列ごとの金額の行を並べる． */
+function trendTooltipRows(
+  payload: ReadonlyArray<{
+    dataKey?: unknown;
+    value?: unknown;
+    color?: string;
+  }>,
+): ChartTooltipRow[] {
+  return payload.map(item => {
+    const key = String(item.dataKey);
+    const value = Number(item.value ?? 0);
+    return {
+      key,
+      label: TREND_SERIES_LABELS[key] ?? key,
+      color: item.color,
+      // 支出は棒を下向きに描くため負の値で持っているが，金額は正で見せる
+      value: formatCurrency(key === "expense" ? Math.abs(value) : value),
+    };
+  });
+}
+
+const CATEGORY_LEVEL_OPTIONS: ReadonlyArray<{
+  value: CategoryLevel;
+  label: string;
+}> = [
+  { value: "main", label: "大カテゴリー" },
+  { value: "sub", label: "小カテゴリー" },
+];
 
 interface IncomeExpenseContentProps {
   initialYear: number;
@@ -69,7 +122,11 @@ const CashflowSankey = dynamic(
 );
 
 /** Sankey は表示領域に近づいた時点で読み込む． */
-function DeferredCashflow({ data }: { data: TrendData }): React.JSX.Element {
+function DeferredCashflow({
+  sankey,
+  totalIncome,
+  totalExpense,
+}: React.ComponentProps<typeof CashflowSankey>): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -88,9 +145,13 @@ function DeferredCashflow({ data }: { data: TrendData }): React.JSX.Element {
   return (
     <div ref={container}>
       {visible ? (
-        <CashflowSankey data={data} />
+        <CashflowSankey
+          sankey={sankey}
+          totalIncome={totalIncome}
+          totalExpense={totalExpense}
+        />
       ) : (
-        <div style={{ height: data.sankey?.height }} />
+        <div style={{ height: sankey.height }} />
       )}
     </div>
   );
@@ -110,6 +171,8 @@ export function IncomeExpenseContent({
   const [annualData, setAnnualData] = useState(initialAnnual ?? []);
   const [trendData, setTrendData] = useState(initialTrend ?? []);
   const [isLoading, setIsLoading] = useState(false);
+  // キャッシュフローと内訳の円グラフで同じ単位を使い，図と表の項目を対応させる
+  const [categoryLevel, setCategoryLevel] = useState<CategoryLevel>("sub");
   const [error, setError] = useState(
     initialMonthly ? null : "収支データの取得に失敗しました．",
   );
@@ -220,20 +283,9 @@ export function IncomeExpenseContent({
   const totalMonthlyExpense = monthlyData?.totalExpense ?? 0;
   const monthlyBalance = monthlyData?.balance ?? 0;
 
-  // カテゴリ名を "メイン/サブ" 形式に分解するヘルパー
-  const parseCategoryName = useCallback((name: string) => {
-    const slashIdx = name.indexOf("/");
-    // サーバーは未分類の取引を "未分類" という / のない名前でまとめるため，
-    // サブを null にして「未分類 / 未分類」と重ねて表示しないようにする
-    if (slashIdx < 0) return { mainCategory: name, subCategory: null };
-    return {
-      mainCategory: name.slice(0, slashIdx),
-      subCategory: name.slice(slashIdx + 1),
-    };
-  }, []);
-
-  const incomePieData = monthlyData?.incomePieData ?? [];
-  const expensePieData = monthlyData?.expensePieData ?? [];
+  const categoryView = monthlyData?.views[categoryLevel];
+  const incomePieData = categoryView?.incomePieData ?? [];
+  const expensePieData = categoryView?.expensePieData ?? [];
   const totalIncomeValue = totalMonthlyIncome;
   const totalExpenseValue = totalMonthlyExpense;
 
@@ -341,19 +393,43 @@ export function IncomeExpenseContent({
         }
       >
         {/* キャッシュフロー可視化（Sankey ダイアグラム・3 カラム構成）
-            CashflowSankey は収入と支出の両方がないと何も描画しないため，同じ条件で出し分けて空のカードを出さない */}
-        {monthlyData &&
-          monthlyData.incomeByCategory.length > 0 &&
-          monthlyData.expenseByCategory.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>キャッシュフロー</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DeferredCashflow data={monthlyData} />
-              </CardContent>
-            </Card>
-          )}
+            Sankey 図のデータは収入と支出の両方がないと null になるため，そのときは空のカードを出さない */}
+        {(incomePieData.length > 0 || expensePieData.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-sm text-muted-foreground">分類の単位</span>
+            <Tabs
+              value={categoryLevel}
+              onValueChange={next => setCategoryLevel(next as CategoryLevel)}
+            >
+              <TabsList className="h-9 p-0.5 pointer-coarse:group-data-[orientation=horizontal]/tabs:h-12">
+                {CATEGORY_LEVEL_OPTIONS.map(option => (
+                  <TabsTrigger
+                    key={option.value}
+                    value={option.value}
+                    className="h-8 px-3 py-0 text-sm leading-none pointer-coarse:h-11"
+                  >
+                    {option.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+
+        {monthlyData && categoryView?.sankey && (
+          <Card>
+            <CardHeader>
+              <CardTitle>キャッシュフロー</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <DeferredCashflow
+                sankey={categoryView.sankey}
+                totalIncome={monthlyData.totalIncome}
+                totalExpense={monthlyData.totalExpense}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         {/* カテゴリ別内訳（円グラフ） */}
         {(incomePieData.length > 0 || expensePieData.length > 0) && (
@@ -368,7 +444,9 @@ export function IncomeExpenseContent({
                     className="flex items-center gap-6"
                     style={{ flexDirection: "column" }}
                   >
-                    <div className="w-48 h-48 shrink-0 overflow-hidden">
+                    {/* 円は中央に描き，描画域はカードの幅まで広げる．tooltip は描画域の中に収まるよう配置されるため，
+                        描画域が円の大きさだと長い項目名の tooltip がカードの外まではみ出す */}
+                    <div className="h-48 w-full">
                       <ChartContainer
                         config={Object.fromEntries(
                           incomePieData.map((d, i) => [
@@ -397,26 +475,19 @@ export function IncomeExpenseContent({
                             wrapperStyle={{ zIndex: 100 }}
                             content={({ active, payload }) => {
                               if (!active || !payload?.length) return null;
-                              const item = payload[0];
-                              const name = String(item.name ?? "");
-                              const { mainCategory, subCategory } =
-                                parseCategoryName(name);
+                              const point = payload[0]
+                                .payload as CategoryPiePoint;
                               return (
-                                <div className="chart-tooltip relative z-50 max-w-[280px]">
-                                  <div className="mb-1.5 flex flex-col gap-0.5">
-                                    <span className="text-sm font-bold text-foreground">
-                                      {mainCategory}
-                                    </span>
-                                    {subCategory && (
-                                      <span className="text-sm text-muted-foreground">
-                                        {subCategory}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="type-numeric text-sm font-semibold text-foreground">
-                                    {formatCurrency(Number(item.value ?? 0))}
-                                  </div>
-                                </div>
+                                <ChartTooltipCard
+                                  rows={[
+                                    {
+                                      key: point.name,
+                                      label: categoryLabel(point),
+                                      color: point.fill,
+                                      value: formatCurrency(point.value),
+                                    },
+                                  ]}
+                                />
                               );
                             }}
                           />
@@ -433,11 +504,7 @@ export function IncomeExpenseContent({
                         return (
                           <ChartBreakdownRow
                             key={item.name}
-                            label={
-                              item.subCategory
-                                ? `${item.mainCategory} / ${item.subCategory}`
-                                : item.mainCategory
-                            }
+                            label={categoryLabel(item)}
                             color={item.fill}
                             amount={item.value}
                             percentage={pct}
@@ -460,7 +527,9 @@ export function IncomeExpenseContent({
                     className="flex items-center gap-6"
                     style={{ flexDirection: "column" }}
                   >
-                    <div className="w-48 h-48 shrink-0 overflow-hidden">
+                    {/* 円は中央に描き，描画域はカードの幅まで広げる．tooltip は描画域の中に収まるよう配置されるため，
+                        描画域が円の大きさだと長い項目名の tooltip がカードの外まではみ出す */}
+                    <div className="h-48 w-full">
                       <ChartContainer
                         config={Object.fromEntries(
                           expensePieData.map((d, i) => [
@@ -489,26 +558,19 @@ export function IncomeExpenseContent({
                             wrapperStyle={{ zIndex: 100 }}
                             content={({ active, payload }) => {
                               if (!active || !payload?.length) return null;
-                              const item = payload[0];
-                              const name = String(item.name ?? "");
-                              const { mainCategory, subCategory } =
-                                parseCategoryName(name);
+                              const point = payload[0]
+                                .payload as CategoryPiePoint;
                               return (
-                                <div className="chart-tooltip relative z-50 max-w-[280px]">
-                                  <div className="mb-1.5 flex flex-col gap-0.5">
-                                    <span className="text-sm font-bold text-foreground">
-                                      {mainCategory}
-                                    </span>
-                                    {subCategory && (
-                                      <span className="text-sm text-muted-foreground">
-                                        {subCategory}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="type-numeric text-sm font-semibold text-foreground">
-                                    {formatCurrency(Number(item.value ?? 0))}
-                                  </div>
-                                </div>
+                                <ChartTooltipCard
+                                  rows={[
+                                    {
+                                      key: point.name,
+                                      label: categoryLabel(point),
+                                      color: point.fill,
+                                      value: formatCurrency(point.value),
+                                    },
+                                  ]}
+                                />
                               );
                             }}
                           />
@@ -527,11 +589,7 @@ export function IncomeExpenseContent({
                         return (
                           <ChartBreakdownRow
                             key={item.name}
-                            label={
-                              item.subCategory
-                                ? `${item.mainCategory} / ${item.subCategory}`
-                                : item.mainCategory
-                            }
+                            label={categoryLabel(item)}
                             color={item.fill}
                             amount={item.value}
                             percentage={pct}
@@ -638,44 +696,15 @@ export function IncomeExpenseContent({
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const month = payload[0]?.payload?.month;
-                        const labelMap: Record<string, string> = {
-                          income: "収入",
-                          expense: "支出",
-                          balance: "収支",
-                        };
                         return (
-                          <div className="chart-tooltip relative z-50">
-                            <div className="mb-1.5 text-sm text-muted-foreground">
-                              {month
-                                ? `${Number(month)}月${isInProgressMonth(String(month)) ? "（途中）" : ""}`
-                                : ""}
-                            </div>
-                            <div className="space-y-1.5">
-                              {payload.map(item => (
-                                <div
-                                  key={String(item.dataKey)}
-                                  className="flex items-center justify-between gap-4 text-xs"
-                                >
-                                  <span className="flex items-center gap-1.5 text-secondary-foreground">
-                                    <span
-                                      className="h-2 w-2 rounded-full"
-                                      style={{ backgroundColor: item.color }}
-                                    />
-                                    {labelMap[String(item.name)] ??
-                                      String(item.name)}
-                                  </span>
-                                  <span className="type-numeric font-bold text-foreground">
-                                    {formatCurrency(
-                                      // 支出は棒を下向きに描くため負の値で持っているが，金額は正で見せる
-                                      item.dataKey === "expense"
-                                        ? Math.abs(Number(item.value ?? 0))
-                                        : Number(item.value ?? 0),
-                                    )}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
+                          <ChartTooltipCard
+                            title={
+                              <span className="type-numeric">
+                                {year}年{Number(month)}月
+                              </span>
+                            }
+                            rows={trendTooltipRows(payload)}
+                          />
                         );
                       }}
                     />
@@ -792,44 +821,11 @@ export function IncomeExpenseContent({
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const year = payload[0]?.payload?.year;
-                      const labelMap: Record<string, string> = {
-                        income: "収入",
-                        expense: "支出",
-                        balance: "収支",
-                      };
                       return (
-                        <div className="chart-tooltip relative z-50">
-                          <div className="mb-1.5 text-sm text-muted-foreground">
-                            {year
-                              ? `${year}年${isInProgressYear(year) ? "（途中）" : ""}`
-                              : ""}
-                          </div>
-                          <div className="space-y-1.5">
-                            {payload.map(item => (
-                              <div
-                                key={String(item.dataKey)}
-                                className="flex items-center justify-between gap-4 text-sm"
-                              >
-                                <span className="flex items-center gap-1.5 text-secondary-foreground">
-                                  <span
-                                    className="h-2 w-2 rounded-full"
-                                    style={{ backgroundColor: item.color }}
-                                  />
-                                  {labelMap[String(item.name)] ??
-                                    String(item.name)}
-                                </span>
-                                <span className="type-numeric font-bold text-foreground">
-                                  {formatCurrency(
-                                    // 支出は棒を下向きに描くため負の値で持っているが，金額は正で見せる
-                                    item.dataKey === "expense"
-                                      ? Math.abs(Number(item.value ?? 0))
-                                      : Number(item.value ?? 0),
-                                  )}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <ChartTooltipCard
+                          title={<span className="type-numeric">{year}年</span>}
+                          rows={trendTooltipRows(payload)}
+                        />
                       );
                     }}
                   />

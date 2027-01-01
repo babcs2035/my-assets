@@ -1,11 +1,51 @@
-// 収支を Sankey 図のノードとリンクに変換する．
+// 収支のカテゴリー別の内訳を，大カテゴリーへの集約や Sankey 図のノードとリンクに変換する．
+
+type CategoryAmount = { name: string; amount: number };
 
 type Cashflow = {
   totalIncome: number;
   totalExpense: number;
-  incomeByCategory: Array<{ name: string; amount: number }>;
-  expenseByCategory: Array<{ name: string; amount: number }>;
+  incomeByCategory: CategoryAmount[];
+  expenseByCategory: CategoryAmount[];
 };
+
+/** 内訳をまとめる単位である．main は大カテゴリー，sub は「大カテゴリー/小カテゴリー」である */
+export type CategoryLevel = "main" | "sub";
+
+/**
+ * 「大カテゴリー/小カテゴリー」の名前の内訳を大カテゴリーごとに合計し，金額の降順で返す．
+ * 「未分類」のように / のない名前は，その名前を大カテゴリーとして扱う
+ */
+export function groupByMainCategory(
+  categories: ReadonlyArray<CategoryAmount>,
+): CategoryAmount[] {
+  const totals = new Map<string, number>();
+  for (const { name, amount } of categories) {
+    const slash = name.indexOf("/");
+    const mainCategory = slash < 0 ? name : name.slice(0, slash);
+    totals.set(mainCategory, (totals.get(mainCategory) ?? 0) + amount);
+  }
+  return [...totals]
+    .map(([name, amount]) => ({ name, amount }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+// 全角の文字は 1 em，半角の文字は Roboto Mono の数字と同じ 0.6 em として幅を見積もる．
+// 実際の字形より広めに見積もり，ラベルが図の外で切れないようにする
+const FULL_WIDTH_EM = 1;
+const HALF_WIDTH_EM = 0.6;
+const LAST_HALF_WIDTH_CODE_POINT = 0xff;
+
+/** ラベルの文字列を描いたときの幅（px）を，文字の種類から見積もる． */
+export function estimateLabelWidth(text: string, fontSize: number): number {
+  let em = 0;
+  for (const char of text) {
+    const codePoint = char.codePointAt(0) ?? 0;
+    em +=
+      codePoint > LAST_HALF_WIDTH_CODE_POINT ? FULL_WIDTH_EM : HALF_WIDTH_EM;
+  }
+  return Math.ceil(em * fontSize);
+}
 
 /** 収支の内訳と差額を 3 列のグラフに変換する． */
 export function buildCashflowSankey(data: Cashflow): {
