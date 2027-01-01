@@ -9,7 +9,6 @@ import {
   updateSubAccountAssetType,
   updateSubAccountHidden,
 } from "@/actions/accounts";
-import { ReorderMenu } from "@/components/ui/reorder-menu";
 import {
   Select,
   SelectContent,
@@ -17,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { formatCurrency } from "@/lib/utils";
 
 /**
@@ -114,7 +112,7 @@ export function AccountSubAccountManager({
     setDraggedIndex(index);
   };
 
-  /** ドラッグまたは上下ボタンで決めた並び順を保存する． */
+  /** ドラッグで決めた並び順を保存する． */
   const saveSubAccountOrder = (orderedItems: ManagedSubAccount[]): void => {
     saveChange({
       save: () => reorderSubAccounts(orderedItems.map(item => item.id)),
@@ -129,15 +127,6 @@ export function AccountSubAccountManager({
     if (draggedIndex === null) return;
     setDraggedIndex(null);
     saveSubAccountOrder(items);
-  };
-
-  /** 指定位置へ子口座を移動する． */
-  const moveSubAccount = (index: number, target: number): void => {
-    if (target < 0 || target >= items.length) return;
-    const newItems = [...items];
-    const [item] = newItems.splice(index, 1);
-    newItems.splice(target, 0, item);
-    saveSubAccountOrder(newItems);
   };
 
   /** 表示対象の変更を保存し，グラフの選択肢と合計を更新する． */
@@ -193,24 +182,7 @@ export function AccountSubAccountManager({
           </div>
 
           {/* モバイルではコントロールを 2 行目に折り返す（口座名の表示幅確保） */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:w-auto sm:justify-end">
-            <ReorderMenu
-              label={`${sa.currentName} の並び順を変更`}
-              index={index}
-              count={items.length}
-              disabled={isPending}
-              onMove={target => moveSubAccount(index, target)}
-            />
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">非表示</span>
-              <Switch
-                checked={sa.isHidden}
-                disabled={isPending}
-                aria-label={`${sa.currentName} を非表示にする`}
-                onCheckedChange={checked => handleHiddenChange(sa.id, checked)}
-              />
-            </div>
-
+          <div className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:w-auto">
             {/* 区分変更用のセレクトボックス */}
             <Select
               value={sa.assetType}
@@ -220,7 +192,7 @@ export function AccountSubAccountManager({
               }
             >
               <SelectTrigger
-                className="ml-auto w-40 shrink-0 gap-1 px-2"
+                className="w-40 shrink-0 gap-1 px-2"
                 size="sm"
                 aria-label={`${sa.currentName}の資産区分`}
               >
@@ -234,6 +206,21 @@ export function AccountSubAccountManager({
                 <SelectItem value="LIABILITY">負債</SelectItem>
               </SelectContent>
             </Select>
+
+            {/* 表示・非表示は行の右端で揃える．チェックが付いている（既定）と表示する */}
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-11 has-disabled:cursor-not-allowed">
+              <input
+                type="checkbox"
+                className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed"
+                checked={!sa.isHidden}
+                disabled={isPending}
+                aria-label={`${sa.currentName} を表示する`}
+                onChange={event =>
+                  handleHiddenChange(sa.id, !event.target.checked)
+                }
+              />
+              表示
+            </label>
           </div>
         </div>
       ))}
