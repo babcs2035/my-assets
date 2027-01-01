@@ -490,24 +490,14 @@ export function TransactionsContent({
         {/* カレンダー表示エリア */}
         <Card className="relative gap-0">
           <CardHeader className="gap-0 pb-0 px-4">
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                カレンダー
-                {selectedDay && (
-                  <Badge variant="secondary">
-                    {month}/{selectedDay} の明細
-                  </Badge>
-                )}
-              </CardTitle>
-              <Button asChild variant="link" size="sm" className="px-0">
-                <a href={`#${LIST_HEADING_ID}`}>明細一覧へ</a>
-              </Button>
-            </div>
-            {/* カレンダーは振替を除いて集計するが，日付で絞り込んだ一覧には振替も並ぶ．
-                断りがないと日の金額と一覧が合わないように見える (TX-16) */}
-            <p className="text-xs text-muted-foreground">
-              振替を除いた日ごとの収支
-            </p>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              カレンダー
+              {selectedDay && (
+                <Badge variant="secondary">
+                  {month}/{selectedDay} の明細
+                </Badge>
+              )}
+            </CardTitle>
           </CardHeader>
           <CardContent className="relative p-4">
             {isLoading && (
