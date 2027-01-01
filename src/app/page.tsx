@@ -203,7 +203,7 @@ async function DashboardContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle>資産推移（積み上げ・日次）</CardTitle>
+          <CardTitle>資産推移</CardTitle>
         </CardHeader>
         <CardContent>
           <Suspense fallback={<Skeleton className="h-[350px]" />}>
