@@ -465,6 +465,12 @@ export function TransactionsContent({
     (button ?? document.getElementById(LIST_HEADING_ID))?.focus();
   }, [isLoading]);
 
+  // 「絞り込み解除」で戻す条件（金融機関，子口座，日付）のどれかを選んでいるときだけ，解除の操作を出す
+  const hasActiveFilter =
+    selectedMainAccountId !== "all" ||
+    selectedSubAccountId !== "all" ||
+    selectedDay !== null;
+
   return (
     <div className="space-y-6">
       <div className="space-y-6">
@@ -608,19 +614,21 @@ export function TransactionsContent({
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9"
-                onClick={() => {
-                  setSelectedMainAccountId("all");
-                  setSelectedSubAccountId("all");
-                  setSelectedDay(null);
-                  setPage(1);
-                }}
-              >
-                絞り込み解除
-              </Button>
+              {hasActiveFilter && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9"
+                  onClick={() => {
+                    setSelectedMainAccountId("all");
+                    setSelectedSubAccountId("all");
+                    setSelectedDay(null);
+                    setPage(1);
+                  }}
+                >
+                  絞り込み解除
+                </Button>
+              )}
             </div>
           </CardHeader>
           <CardContent className="@container relative p-0">
@@ -652,9 +660,7 @@ export function TransactionsContent({
               <div className="flex flex-col items-center justify-center py-16">
                 <List className="h-10 w-10 text-muted-foreground" />
                 <p className="mt-3 text-sm text-muted-foreground">
-                  {selectedMainAccountId !== "all" ||
-                  selectedSubAccountId !== "all" ||
-                  selectedDay !== null
+                  {hasActiveFilter
                     ? "条件に一致する明細はありません．"
                     : "この月の明細はありません．"}
                 </p>
