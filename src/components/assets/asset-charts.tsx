@@ -158,10 +158,13 @@ export function BalanceSheetChart({
             );
           }}
         />
-        {/* 左 bar: 総資産 */}
+        {/* 左 bar: 総資産．積み上げと別の系列にすると 1 つの目盛りに 2 本分の枠が取られ，
+            棒がラベルの中央から左右にずれるので，右の積み上げと同じ stackId にする */}
         <Bar
           {...CHART_MOTION}
           dataKey="totalAssets"
+          stackId="assets"
+          maxBarSize={BALANCE_SHEET_MAX_BAR_SIZE}
           fill="var(--color-totalAssets)"
           radius={[4, 4, 0, 0]}
         />
@@ -171,6 +174,7 @@ export function BalanceSheetChart({
             {...CHART_MOTION}
             dataKey="netWorth"
             stackId="assets"
+            maxBarSize={BALANCE_SHEET_MAX_BAR_SIZE}
             fill="var(--color-netWorth)"
             radius={
               netWorth < 0
@@ -186,6 +190,7 @@ export function BalanceSheetChart({
             {...CHART_MOTION}
             dataKey="totalLiability"
             stackId="assets"
+            maxBarSize={BALANCE_SHEET_MAX_BAR_SIZE}
             fill="var(--color-totalLiability)"
             radius={[4, 4, 0, 0]}
           />
