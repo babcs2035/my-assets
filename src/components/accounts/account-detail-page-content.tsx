@@ -109,9 +109,7 @@ export function AccountDetailPageContent({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <HoldingTable holdings={allHoldings} showDetails />
-            </div>
+            <HoldingTable holdings={allHoldings} showDetails />
           </CardContent>
         </Card>
       )}

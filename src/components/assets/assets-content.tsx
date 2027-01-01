@@ -277,9 +277,7 @@ export function AssetsContent({
             <CardTitle>投資信託・証券詳細</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <HoldingTable holdings={holdings} showDetails />
-            </div>
+            <HoldingTable holdings={holdings} showDetails />
           </CardContent>
         </Card>
       )}
