@@ -25,9 +25,19 @@ import { cn } from "@/lib/utils";
  */
 type SyncState = "idle" | "syncing" | "success" | "error" | "aborted" | "stale";
 
+/** アイコンだけでは読み上げで状態が伝わらないため，状態ごとの語を添える． */
+const STATUS_LABELS: Readonly<Record<SyncState, string>> = {
+  idle: "前回の同期",
+  syncing: "同期中",
+  success: "同期完了",
+  error: "同期失敗",
+  aborted: "同期中止",
+  stale: "本日未同期",
+};
+
 /**
  * システムの同期状態を表示するコンポーネントである．
- * サイドバー内に配置され，最終同期時刻や現在のステータスをアイコンとテキストで示す．
+ * サイドバー内に配置され，最終同期時刻を文字で，現在の状態をアイコンで示す．
  */
 export function SyncStatus({
   initialStatus,
@@ -73,27 +83,24 @@ export function SyncStatus({
 
     const handleProviderSyncStatus = (event: Event) => {
       const customEvent = event as CustomEvent<{ status?: SyncState }>;
+      // 状態はアイコンで示し，文字は最終同期時刻のままにする．終わった同期の時刻は問い合わせ直して反映する
       if (customEvent.detail?.status === "syncing") {
         setStatus("syncing");
-        setLastSyncText("同期中");
         return;
       }
       if (customEvent.detail?.status === "success") {
         setStatus("success");
-        setLastSyncText("完了");
         void checkSync();
         return;
       }
       if (customEvent.detail?.status === "error") {
         setStatus("error");
-        setLastSyncText("失敗");
         void checkSync();
         return;
       }
       if (customEvent.detail?.status === "aborted") {
         // 中止は失敗とは区別して表示する（ユーザーの意図的な操作）
         setStatus("aborted");
-        setLastSyncText("中止");
         void checkSync();
       }
     };
@@ -182,7 +189,9 @@ export function SyncStatus({
               side="right"
               className="bg-card border-border text-foreground"
             >
-              <p className="text-xs font-medium">同期: {lastSyncText}</p>
+              <p className="text-xs font-medium">
+                {STATUS_LABELS[status]}: {lastSyncText}
+              </p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -193,19 +202,18 @@ export function SyncStatus({
   // サイドバーが開いている時の通常表示内容である．
   return (
     <div className="px-2 py-2 overflow-hidden">
+      {/* opacity-70 を重ねると idle 状態のコントラストが ~2.3:1 になるため，
+          色だけで階調を出す */}
       <div
         className={cn(
-          "flex flex-col gap-1 rounded-md border p-2 text-xs transition-colors",
+          "flex items-center gap-1.5 rounded-md border p-2 text-xs transition-colors",
           getStatusColor(),
         )}
+        title={STATUS_LABELS[status]}
       >
-        {/* opacity-70 を重ねると idle 状態のコントラストが ~2.3:1 になるため，
-            色だけで階調を出す */}
-        <span className="font-medium">同期ステータス</span>
-        <div className="flex items-center gap-1.5">
-          {getStatusIcon()}
-          <span className="type-numeric font-medium">{lastSyncText}</span>
-        </div>
+        {getStatusIcon()}
+        <span className="sr-only">{STATUS_LABELS[status]}</span>
+        <span className="type-numeric font-medium">{lastSyncText}</span>
       </div>
     </div>
   );

@@ -59,7 +59,10 @@ export async function getLastSyncInfo() {
   };
 }
 
-/** 同期状態と表示文言を同じ JST 基準で生成する． */
+/**
+ * 同期状態と表示文言を同じ JST 基準で生成する．
+ * 状態はアイコンで示すため，text は最終同期時刻だけにする．時刻がないときだけ「未実行」などの語を返す
+ */
 export async function getSyncStatusView(): Promise<{
   status: "idle" | "syncing" | "success" | "error" | "stale";
   text: string;
@@ -67,20 +70,26 @@ export async function getSyncStatusView(): Promise<{
   try {
     const info = await getLastSyncInfo();
     if (!info) return { status: "idle", text: "未実行" };
-    if (info.success === null) return { status: "syncing", text: "同期中" };
+    // 同期中の lastSyncAt は前回の同期時刻を指す
+    if (info.success === null) {
+      return {
+        status: "syncing",
+        text: info.date ? formatJSTDateTime(info.date) : "同期中",
+      };
+    }
 
     const time = formatJSTDateTime(info.date);
-    if (!info.success) return { status: "error", text: `${time} 失敗` };
+    if (!info.success) return { status: "error", text: time };
     const now = nowJST();
     const scheduledTime = retrieveTodaySyncTimeJST();
     if (now >= scheduledTime && info.date < scheduledTime) {
-      return { status: "stale", text: `未同期（前回 ${time}）` };
+      return { status: "stale", text: time };
     }
 
     return {
       status:
         formatJSTDate(now) === formatJSTDate(info.date) ? "success" : "idle",
-      text: `${time} 完了`,
+      text: time,
     };
   } catch (error) {
     logger.error({ err: error }, "Failed to read the sync status.");
