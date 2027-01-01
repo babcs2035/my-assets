@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartLegendContent } from "@/components/charts/chart-legend-content";
+import { ChartTooltipCard } from "@/components/charts/chart-tooltip-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BILLING_COLORS } from "@/lib/chart-colors";
 import { formatYAxisCurrency } from "@/lib/chart-format";
@@ -64,19 +65,28 @@ export function CreditCardBillingSection({
             />
             <Tooltip
               cursor={{ fill: "var(--color-muted)" }}
-              formatter={value =>
-                formatCurrency(typeof value === "number" ? value : 0)
-              }
-              labelFormatter={label => {
-                const [y, m] = (label as string).split("-");
-                return `${y}/${m} お支払い分`;
-              }}
-              contentStyle={{
-                backgroundColor: "var(--color-popover)",
-                border: "1px solid var(--color-border)",
-                borderRadius: "8px",
-                color: "var(--color-foreground)",
-                fontSize: "var(--font-size-chart)",
+              wrapperStyle={{ zIndex: 100 }}
+              content={({ active, payload, label }) => {
+                if (!active || !payload?.length) return null;
+                const [y, m] = String(label).split("-");
+                return (
+                  <ChartTooltipCard
+                    title={
+                      <>
+                        <span className="type-numeric">
+                          {y}/{m}
+                        </span>{" "}
+                        お支払い分
+                      </>
+                    }
+                    rows={payload.map(item => ({
+                      key: String(item.dataKey),
+                      label: String(item.name ?? ""),
+                      color: item.color,
+                      value: formatCurrency(Number(item.value ?? 0)),
+                    }))}
+                  />
+                );
               }}
             />
             <Legend

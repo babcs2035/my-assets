@@ -5,6 +5,7 @@ import type { DefaultLegendContentProps } from "recharts";
 // recharts 3 の既定の凡例はアイコンに "<値> legend icon" という英語の aria-label を必ず付け，
 // formatter でも prop でも消せないため，アイコンを読み上げ対象から外した凡例に置き換える．
 // 系列色は凡例の印に使い，項目名の文字色は共通にする．
+// 印は棒・線・面の区別なく色付きの円に揃え，ツールチップの印と同じ形にする．
 export function ChartLegendContent({
   payload,
   formatter,
@@ -21,11 +22,7 @@ export function ChartLegendContent({
           >
             <span
               aria-hidden="true"
-              className={
-                entry.type === "line" || entry.type === "plainline"
-                  ? "inline-block h-0.5 w-3.5"
-                  : "inline-block size-2.5 rounded-xs"
-              }
+              className="inline-block size-2.5 shrink-0 rounded-full"
               style={{ background: entry.color }}
             />
             <span>

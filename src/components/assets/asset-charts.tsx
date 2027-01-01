@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartTooltipCard } from "@/components/charts/chart-tooltip-card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 // 資産ページでツールチップを持つチャートを描画する．
 import { CHART_COLORS } from "@/lib/chart-colors";
@@ -53,14 +54,17 @@ export function AssetPieChart({
             if (!active || !payload?.length) return null;
             const item = payload[0];
             return (
-              <div className="chart-tooltip relative z-50">
-                <div className="mb-1.5 text-sm text-muted-foreground">
-                  {String(item.name ?? "")}
-                </div>
-                <div className="type-numeric text-sm font-semibold text-foreground">
-                  {formatCurrency(Number(item.value ?? 0))}
-                </div>
-              </div>
+              <ChartTooltipCard
+                rows={[
+                  {
+                    key: String(item.name ?? ""),
+                    label: String(item.name ?? ""),
+                    color: (item.payload as { fill?: string } | undefined)
+                      ?.fill,
+                    value: formatCurrency(Number(item.value ?? 0)),
+                  },
+                ]}
+              />
             );
           }}
         />
@@ -68,6 +72,15 @@ export function AssetPieChart({
     </ChartContainer>
   );
 }
+
+// 1 つの目盛りに棒が 1 本だけなので，広い画面で目盛りの幅いっぱいに広がらないよう上限を設ける
+const BALANCE_SHEET_MAX_BAR_SIZE = 160;
+
+const BALANCE_SHEET_LABELS: Readonly<Record<string, string>> = {
+  totalAssets: "総資産",
+  netWorth: "純資産",
+  totalLiability: "総負債",
+};
 
 /** 資産と負債・純資産を並べて表示する． */
 export function BalanceSheetChart({
@@ -134,33 +147,14 @@ export function BalanceSheetChart({
           content={({ active, payload }) => {
             if (!active || !payload?.length) return null;
             return (
-              <div className="chart-tooltip relative z-50">
-                <div className="space-y-1.5">
-                  {payload.map(item => (
-                    <div
-                      key={String(item.dataKey)}
-                      className="flex items-center justify-between gap-4 text-sm"
-                    >
-                      <span className="flex items-center gap-1.5 text-secondary-foreground">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: item.color }}
-                        />
-                        {item.dataKey === "totalAssets"
-                          ? "総資産"
-                          : item.dataKey === "netWorth"
-                            ? "純資産"
-                            : item.dataKey === "totalLiability"
-                              ? "総負債"
-                              : String(item.dataKey)}
-                      </span>
-                      <span className="type-numeric font-bold text-foreground">
-                        {formatCurrency(Number(item.value ?? 0))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <ChartTooltipCard
+                rows={payload.map(item => ({
+                  key: String(item.dataKey),
+                  label: BALANCE_SHEET_LABELS[String(item.dataKey)],
+                  color: item.color,
+                  value: formatCurrency(Number(item.value ?? 0)),
+                }))}
+              />
             );
           }}
         />

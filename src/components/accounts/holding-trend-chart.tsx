@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { getHoldingChartData } from "@/actions/account-charts";
+import { ChartTooltipCard } from "@/components/charts/chart-tooltip-card";
 import { UnifiedTimeRangeTabs } from "@/components/charts/unified-time-range-tabs";
 import { useServerChartData } from "@/components/charts/use-server-chart-data";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ASSET_COLORS, CHART_COLORS } from "@/lib/chart-colors";
-import { formatYAxisCurrency, getNiceChartDomain } from "@/lib/chart-format";
+import {
+  formatDateTick,
+  formatYAxisCurrency,
+  getNiceChartDomain,
+  spansMultipleYears,
+} from "@/lib/chart-format";
 import { CHART_MOTION } from "@/lib/chart-motion";
 import type { UnifiedTimeRange } from "@/lib/chart-time-range";
 import { formatCurrency } from "@/lib/utils";
@@ -79,6 +85,7 @@ export function HoldingTrendChart({
   const totalGainLoss = latestPoint?.gainLoss ?? 0;
   const totalGainLossRate = latestPoint?.gainLossRate ?? 0;
   const isPositive = totalGainLoss >= 0;
+  const withYear = spansMultipleYears(chartDataToShow.map(d => d.date));
 
   return (
     <Card>
@@ -168,11 +175,7 @@ export function HoldingTrendChart({
                 stroke="var(--color-chart-axis)"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={value => {
-                  const [year, month, day] = String(value).split("-");
-                  if (!year || !month || !day) return String(value);
-                  return `${month}/${day}`;
-                }}
+                tickFormatter={value => formatDateTick(String(value), withYear)}
                 minTickGap={20}
               />
               <YAxis
@@ -185,67 +188,60 @@ export function HoldingTrendChart({
                 width={56}
               />
               <Tooltip
+                wrapperStyle={{ zIndex: 100 }}
                 content={({ active, payload }) => {
-                  if (active && payload?.length) {
-                    const p = payload[0]
-                      .payload as (typeof chartDataToShow)[number];
-                    return (
-                      <div className="chart-tooltip">
-                        <div className="mb-1.5 text-sm text-muted-foreground">
-                          {String(p.date).replaceAll("-", "/")}
-                        </div>
-                        <div className="space-y-1.5 text-sm">
-                          <div className="flex items-center justify-between gap-4">
-                            <span className="text-secondary-foreground">
-                              取得価額
-                            </span>
-                            <span className="type-numeric font-bold text-primary">
-                              {formatCurrency(p.acquisitionCost)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4">
-                            <span className="text-secondary-foreground">
-                              評価額
-                            </span>
-                            <span className="type-numeric font-bold text-foreground">
-                              {formatCurrency(p.valuation)}
-                            </span>
-                          </div>
-                          {p.unitPrice != null && (
-                            <div className="flex items-center justify-between gap-4">
-                              <span className="text-secondary-foreground">
-                                基準価額
-                              </span>
-                              <span className="type-numeric font-bold text-foreground">
-                                {formatCurrency(p.unitPrice)}
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between gap-4">
-                            <span className="text-secondary-foreground">
-                              評価損益
-                            </span>
-                            <span
-                              className={`type-numeric font-bold ${p.gainLoss >= 0 ? "text-success" : "text-destructive"}`}
-                            >
-                              {formatCurrency(p.gainLoss)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-4">
-                            <span className="text-secondary-foreground">
-                              損益率
-                            </span>
-                            <span
-                              className={`type-numeric font-bold ${p.gainLossRate >= 0 ? "text-success" : "text-destructive"}`}
-                            >
-                              {`${p.gainLossRate >= 0 ? "+" : ""}${p.gainLossRate.toFixed(2)}%`}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
+                  if (!active || !payload?.length) return null;
+                  const p = payload[0]
+                    .payload as (typeof chartDataToShow)[number];
+                  const gainClassName =
+                    p.gainLoss >= 0 ? "text-success" : "text-danger";
+                  return (
+                    <ChartTooltipCard
+                      title={
+                        <span className="type-numeric">
+                          {formatDateTick(p.date, true)}
+                        </span>
+                      }
+                      rows={[
+                        {
+                          key: "acquisitionCost",
+                          label: "取得価額",
+                          color: CHART_COLORS.balance,
+                          value: formatCurrency(p.acquisitionCost),
+                        },
+                        {
+                          key: "valuation",
+                          label: "評価額",
+                          color: ASSET_COLORS.INVESTMENT,
+                          value: formatCurrency(p.valuation),
+                        },
+                        ...(p.unitPrice != null
+                          ? [
+                              {
+                                key: "unitPrice",
+                                label: "基準価額",
+                                value: formatCurrency(p.unitPrice),
+                              },
+                            ]
+                          : []),
+                        {
+                          key: "gainLoss",
+                          label: "評価損益",
+                          value: formatCurrency(p.gainLoss),
+                          valueClassName: gainClassName,
+                        },
+                        {
+                          key: "gainLossRate",
+                          label: "損益率",
+                          value: `${p.gainLossRate >= 0 ? "+" : ""}${p.gainLossRate.toFixed(2)}%`,
+                          valueClassName:
+                            p.gainLossRate >= 0
+                              ? "text-success"
+                              : "text-danger",
+                        },
+                      ]}
+                    />
+                  );
                 }}
               />
               <Area

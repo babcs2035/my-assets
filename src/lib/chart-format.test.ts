@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDateTick,
   formatYAxisCurrency,
   getNiceAxisTicks,
   getNiceChartDomain,
+  spansMultipleYears,
 } from "@/lib/chart-format";
 
 describe("formatYAxisCurrency", () => {
@@ -77,5 +79,33 @@ describe("getNiceAxisTicks", () => {
   it("範囲が作れないときは入力をそのまま返す", () => {
     expect(getNiceAxisTicks(5, 5)).toEqual([5, 5]);
     expect(getNiceAxisTicks(Number.NaN, 1)).toEqual([Number.NaN, 1]);
+  });
+});
+
+describe("spansMultipleYears", () => {
+  it("同じ年の日付だけなら false を返す", () => {
+    expect(spansMultipleYears(["2026-01-01", "2026-12-31"])).toBe(false);
+  });
+
+  it("年をまたぐ日付を含めば true を返す", () => {
+    expect(spansMultipleYears(["2026-12-31", "2027-01-01"])).toBe(true);
+  });
+
+  it("日付がなければ false を返す", () => {
+    expect(spansMultipleYears([])).toBe(false);
+  });
+});
+
+describe("formatDateTick", () => {
+  it("年をまたがない範囲では月日だけを返す", () => {
+    expect(formatDateTick("2026-12-31", false)).toBe("12/31");
+  });
+
+  it("年をまたぐ範囲では年も付ける", () => {
+    expect(formatDateTick("2027-01-01", true)).toBe("2027/01/01");
+  });
+
+  it("日付の形でない値はそのまま返す", () => {
+    expect(formatDateTick("2026-12", true)).toBe("2026-12");
   });
 });

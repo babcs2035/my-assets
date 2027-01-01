@@ -107,7 +107,8 @@ export function AssetsContent({
           <CardContent className="@container">
             {assetPieData.length > 0 ? (
               <div className="flex flex-col items-center gap-4 @lg:flex-row @lg:gap-6">
-                <div className="w-40 h-40 shrink-0">
+                {/* 縦に並べるときは描画域をカードの幅まで広げ，tooltip がカードの外にはみ出さないようにする */}
+                <div className="h-40 w-full shrink-0 @lg:w-40">
                   <AssetPieChart
                     data={assetPieData}
                     label="資産内訳の円グラフ"
@@ -153,7 +154,8 @@ export function AssetsContent({
           <CardContent className="@container">
             {liabilityPieData.length > 0 ? (
               <div className="flex flex-col items-center gap-4 @lg:flex-row @lg:gap-6">
-                <div className="w-40 h-40 shrink-0">
+                {/* 縦に並べるときは描画域をカードの幅まで広げ，tooltip がカードの外にはみ出さないようにする */}
+                <div className="h-40 w-full shrink-0 @lg:w-40">
                   <AssetPieChart
                     data={liabilityPieData}
                     label="負債内訳の円グラフ"

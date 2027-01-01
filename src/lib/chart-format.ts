@@ -19,6 +19,23 @@ export function formatYAxisCurrency(value: number): string {
   return `${sign}¥${Math.round(abs).toLocaleString("ja-JP")}`;
 }
 
+/** "YYYY-MM-DD" の日付の列が，2 つ以上の年にまたがるかを返す． */
+export function spansMultipleYears(dates: ReadonlyArray<string>): boolean {
+  if (dates.length === 0) return false;
+  const firstYear = dates[0].slice(0, 4);
+  return dates.some(date => date.slice(0, 4) !== firstYear);
+}
+
+/**
+ * 時間軸の日付の目盛りを返す関数である．
+ * 表示範囲が年をまたぐときは「12/31」と「01/01」の前後が読み取れないため，年も付ける．
+ */
+export function formatDateTick(date: string, withYear: boolean): string {
+  const [year, month, day] = date.split("-");
+  if (!year || !month || !day) return date;
+  return withYear ? `${year}/${month}/${day}` : `${month}/${day}`;
+}
+
 export function getNiceChartDomain(values: number[]): [number, number] {
   // NaN が 1 つでも混じると Math.min / Math.max が NaN を返し，軸の範囲が [NaN, NaN] になって
   // グラフ全体が描けなくなる．欠けた値は範囲の計算から外す

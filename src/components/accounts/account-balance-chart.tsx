@@ -16,6 +16,7 @@ import {
   type AccountBalanceSeries,
   getAccountBalanceData,
 } from "@/actions/account-charts";
+import { ChartTooltipCard } from "@/components/charts/chart-tooltip-card";
 import { UnifiedTimeRangeTabs } from "@/components/charts/unified-time-range-tabs";
 import { useServerChartData } from "@/components/charts/use-server-chart-data";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CHART_COLORS } from "@/lib/chart-colors";
-import { formatYAxisCurrency, getNiceChartDomain } from "@/lib/chart-format";
+import {
+  formatDateTick,
+  formatYAxisCurrency,
+  getNiceChartDomain,
+  spansMultipleYears,
+} from "@/lib/chart-format";
 import { CHART_MOTION } from "@/lib/chart-motion";
 import type { UnifiedTimeRange } from "@/lib/chart-time-range";
 import { assetTypeColor, formatCurrency } from "@/lib/utils";
@@ -145,6 +151,7 @@ export function AccountBalanceChart({
   // 選択された時間範囲における最新の残高（通常は全期間の最新と同じだが安全に取る）
   const currentBalance =
     chartData.at(-1)?.balance ?? selectedSeries.currentBalance;
+  const withYear = spansMultipleYears(chartData.map(d => d.date));
 
   return (
     <Card className="h-full">
@@ -220,11 +227,7 @@ export function AccountBalanceChart({
                 stroke="var(--color-chart-axis)"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={value => {
-                  const [year, month, day] = String(value).split("-");
-                  if (!year || !month || !day) return String(value);
-                  return `${month}/${day}`;
-                }}
+                tickFormatter={value => formatDateTick(String(value), withYear)}
                 minTickGap={20}
               />
               <YAxis
@@ -237,61 +240,55 @@ export function AccountBalanceChart({
                 width={56}
               />
               <Tooltip
+                wrapperStyle={{ zIndex: 100 }}
                 content={({ active, payload }) => {
-                  if (active && payload?.length) {
-                    if (hasSplitTotal) {
-                      const p = payload[0].payload as {
-                        date: string;
-                        balance: number;
-                        assetTotal?: number;
-                        liabilityTotal?: number;
-                      };
-                      return (
-                        <div className="chart-tooltip">
-                          <div className="mb-1.5 text-sm text-muted-foreground">
-                            {String(p.date).replaceAll("-", "/")}
-                          </div>
-                          <div className="space-y-1.5 text-sm">
-                            <div className="flex items-center justify-between gap-4">
-                              <span className="text-secondary-foreground">
-                                資産
-                              </span>
-                              <span className="type-numeric font-bold text-foreground">
-                                {formatCurrency(p.assetTotal ?? 0)}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-4">
-                              <span className="text-secondary-foreground">
-                                負債
-                              </span>
-                              <span className="type-numeric font-bold text-foreground">
-                                {formatCurrency(p.liabilityTotal ?? 0)}
-                              </span>
-                            </div>
-                            <div className="mt-1 border-t border-border pt-1 flex items-center justify-between gap-4">
-                              <span className="text-secondary-foreground">
-                                合計
-                              </span>
-                              <span className="type-numeric font-bold text-foreground">
-                                {formatCurrency(p.balance)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div className="chart-tooltip">
-                        <div className="mb-1.5 text-sm text-muted-foreground">
-                          {String(payload[0].payload.date).replaceAll("-", "/")}
-                        </div>
-                        <div className="type-numeric text-sm font-bold text-foreground">
-                          {formatCurrency(payload[0].value as number)}
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
+                  if (!active || !payload?.length) return null;
+                  const p = payload[0].payload as {
+                    date: string;
+                    balance: number;
+                    assetTotal?: number;
+                    liabilityTotal?: number;
+                  };
+                  return (
+                    <ChartTooltipCard
+                      title={
+                        <span className="type-numeric">
+                          {formatDateTick(p.date, true)}
+                        </span>
+                      }
+                      rows={
+                        hasSplitTotal
+                          ? [
+                              {
+                                key: "asset",
+                                label: "資産",
+                                color: CHART_COLORS.balance,
+                                value: formatCurrency(p.assetTotal ?? 0),
+                              },
+                              {
+                                key: "liability",
+                                label: "負債",
+                                color: CHART_COLORS.negative,
+                                value: formatCurrency(p.liabilityTotal ?? 0),
+                              },
+                              {
+                                key: "total",
+                                label: "合計",
+                                value: formatCurrency(p.balance),
+                                separated: true,
+                              },
+                            ]
+                          : [
+                              {
+                                key: "balance",
+                                label: "残高",
+                                color: chartColor,
+                                value: formatCurrency(p.balance),
+                              },
+                            ]
+                      }
+                    />
+                  );
                 }}
               />
               {hasSplitTotal ? (

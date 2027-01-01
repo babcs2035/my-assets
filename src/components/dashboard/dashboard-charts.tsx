@@ -1,9 +1,9 @@
 "use client";
 
-import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { getDashboardChartData } from "@/actions/dashboard";
+import { ChartTooltipCard } from "@/components/charts/chart-tooltip-card";
 import { UnifiedTimeRangeTabs } from "@/components/charts/unified-time-range-tabs";
 import { useServerChartData } from "@/components/charts/use-server-chart-data";
 import {
@@ -13,9 +13,11 @@ import {
 } from "@/components/ui/chart";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
+  formatDateTick,
   formatYAxisCurrency,
   getNiceAxisTicks,
   getNiceChartDomain,
+  spansMultipleYears,
 } from "@/lib/chart-format";
 import { CHART_MOTION } from "@/lib/chart-motion";
 import {
@@ -49,8 +51,6 @@ const chartConfig = {
   point: { label: "ポイント", color: areaSeries[3].color },
   liability: { label: "負債", color: areaSeries[4].color },
 } satisfies ChartConfig;
-
-const tooltipCardClassName = "chart-tooltip relative z-50";
 
 interface DashboardAreaChartProps {
   data: Array<{
@@ -186,6 +186,7 @@ export function DashboardAreaChart({
     }
   }
   const yTicks = getNiceAxisTicks(minVal, maxVal);
+  const withYear = spansMultipleYears(chartData.map(d => d.date));
 
   return (
     <div className="flex flex-col gap-3">
@@ -212,7 +213,7 @@ export function DashboardAreaChart({
               stroke="var(--color-chart-axis)"
               tickLine={false}
               axisLine={false}
-              tickFormatter={value => dayjs(value).format("MM/DD")}
+              tickFormatter={value => formatDateTick(String(value), withYear)}
               minTickGap={30}
             />
             {/* ガイドブック: Y軸原点を0に */}
@@ -229,55 +230,30 @@ export function DashboardAreaChart({
               wrapperStyle={{ zIndex: 100 }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
-                const date = payload[0]?.payload?.date;
+                const date = String(payload[0]?.payload?.date ?? "");
 
                 return (
-                  <div className={tooltipCardClassName}>
-                    <div className="mb-1.5 text-sm text-muted-foreground">
-                      {dayjs(date).format("YYYY/MM/DD")}
-                    </div>
-                    <div className="space-y-1.5">
-                      {activeSeries
-                        .map(series =>
-                          payload.find(
-                            item => String(item.name) === series.key,
-                          ),
-                        )
-                        .filter(item => item !== undefined)
-                        .map(item => {
-                          const label =
-                            item.name === "CASH"
-                              ? "預金・現金"
-                              : item.name === "INVESTMENT"
-                                ? "投資信託・証券"
-                                : item.name === "CRYPTO"
-                                  ? "暗号資産"
-                                  : item.name === "POINT"
-                                    ? "ポイント"
-                                    : item.name === "LIABILITY"
-                                      ? "負債"
-                                      : String(item.name ?? "");
-
-                          return (
-                            <div
-                              key={String(item.dataKey)}
-                              className="flex items-center justify-between gap-4 text-sm"
-                            >
-                              <span className="flex items-center gap-1.5 text-secondary-foreground">
-                                <span
-                                  className="h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: item.color }}
-                                />
-                                {label}
-                              </span>
-                              <span className="type-numeric font-bold text-foreground">
-                                {formatCurrency(Number(item.value ?? 0))}
-                              </span>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  </div>
+                  <ChartTooltipCard
+                    title={
+                      <span className="type-numeric">
+                        {formatDateTick(date, true)}
+                      </span>
+                    }
+                    rows={activeSeries.flatMap(series => {
+                      const item = payload.find(
+                        entry => String(entry.name) === series.key,
+                      );
+                      if (!item) return [];
+                      return [
+                        {
+                          key: series.key,
+                          label: series.label,
+                          color: series.color,
+                          value: formatCurrency(Number(item.value ?? 0)),
+                        },
+                      ];
+                    })}
+                  />
                 );
               }}
             />
