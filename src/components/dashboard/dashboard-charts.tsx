@@ -137,7 +137,11 @@ export function DashboardAreaChart({
   if (chartData.length < 2 || !hasVisibleSeries) {
     return (
       <div className="flex flex-col gap-3">
-        <UnifiedTimeRangeTabs value={timeRange} onChange={setTimeRange} />
+        <UnifiedTimeRangeTabs
+          value={timeRange}
+          onChange={setTimeRange}
+          className="w-full items-center"
+        />
         <div className="flex h-60 w-full items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-md">
           {pending ? (
             <LoadingIndicator />
@@ -190,10 +194,11 @@ export function DashboardAreaChart({
 
   return (
     <div className="flex flex-col gap-3">
+      {/* 期間の選択はグラフの幅に対して中央に置く */}
       <UnifiedTimeRangeTabs
         value={timeRange}
         onChange={setTimeRange}
-        className="w-full lg:w-auto"
+        className="w-full items-center"
       />
       <div className="h-[280px] w-full">
         <ChartContainer config={chartConfig} className="h-full w-full">
