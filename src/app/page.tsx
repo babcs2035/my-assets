@@ -325,121 +325,156 @@ async function DashboardAssetComposition({
     (kpi.byAssetType.CRYPTO ?? 0) +
     (kpi.byAssetType.POINT ?? 0);
 
+  // 比較対象のデータが無い（null）場合は「—」を表示する．
+  // 0 と比較すると「+X (0.00%)」という誤解を招く表示になるため．
+  // 差が 0 なら増えた扱いの緑にせず，基準が 0 なら率を出さない (DASH-5)
+  const renderChange = (current: number, ago: number | null) => {
+    if (ago === null) {
+      return <span className="text-muted-foreground">—</span>;
+    }
+    const change = current - ago;
+    const rate = formatChangeRate(current, ago);
+    return (
+      <>
+        <span
+          className={
+            change > 0
+              ? "text-success"
+              : change < 0
+                ? "text-danger"
+                : "text-muted-foreground"
+          }
+        >
+          {change === 0 ? formatCurrency(0) : formatSignedCurrency(change)}
+        </span>
+        {rate !== null && (
+          <span className="whitespace-nowrap text-muted-foreground ml-0.5">
+            ({rate})
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const rowsByType = assetOnlySeries.map(s => {
+    const current = kpi.byAssetType[s.key] ?? 0;
+    return {
+      ...s,
+      current,
+      pct: totalAssets > 0 ? ((current / totalAssets) * 100).toFixed(1) : "0",
+      comparisons: [
+        {
+          label: baselineLabel,
+          ago: kpi.yesterdayByType
+            ? (kpi.yesterdayByType[s.key] ?? null)
+            : null,
+        },
+        { label: "1週間", ago: findValue(oneWeekAgo, s.key) },
+        { label: "1カ月", ago: findValue(oneMonthAgo, s.key) },
+        { label: "1年", ago: findValue(oneYearAgo, s.key) },
+      ],
+    };
+  });
+
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle>資産構成詳細</CardTitle>
       </CardHeader>
-      <CardContent className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="whitespace-nowrap">カテゴリー</TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                金額
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                比率
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                {baselineLabel}
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                1週間
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                1カ月
-              </TableHead>
-              <TableHead className="whitespace-nowrap text-right">
-                1年
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(() => {
-              // 比較対象のデータが無い（null）場合は「—」を表示する．
-              // 0 と比較すると「+X (0.00%)」という誤解を招く表示になるため．
-              // 差が 0 なら増えた扱いの緑にせず，基準が 0 なら率を出さない (DASH-5)
-              const renderChange = (current: number, ago: number | null) => {
-                if (ago === null) {
-                  return <span className="text-muted-foreground">—</span>;
-                }
-                const change = current - ago;
-                const rate = formatChangeRate(current, ago);
-                return (
-                  <>
-                    <span
-                      className={
-                        change > 0
-                          ? "text-success"
-                          : change < 0
-                            ? "text-danger"
-                            : "text-muted-foreground"
-                      }
-                    >
-                      {change === 0
-                        ? formatCurrency(0)
-                        : formatSignedCurrency(change)}
-                    </span>
-                    {rate !== null && (
-                      <span className="whitespace-nowrap text-muted-foreground ml-0.5">
-                        ({rate})
+      {/* 7 列の表は 900 px ほど必要で，狭い画面では金額と比較が横スクロールの先に隠れる．
+          表が収まらない幅では，区分ごとに金額と比較を縦に並べる */}
+      <CardContent className="@container">
+        <div className="divide-y @min-[56rem]:hidden">
+          {rowsByType.map(row => (
+            <div key={row.key} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: assetTypeColor(row.key) }}
+                  />
+                  {row.label}
+                </span>
+                <span className="text-right type-numeric">
+                  <span className="text-sm font-medium text-foreground">
+                    {formatCurrency(row.current)}
+                  </span>
+                  <span className="ml-2 text-xs text-secondary-foreground">
+                    {row.pct}%
+                  </span>
+                </span>
+              </div>
+              {/* 「ラベル 値」を横に並べると，隣の列の値とラベルが続いて見え，どの期間の値か読み違える．
+                  ラベルの下に値を置くタイルにし，狭い幅では 2 列，広い幅では 4 列に並べる */}
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs @md:grid-cols-4">
+                {row.comparisons.map(comparison => (
+                  <div key={comparison.label} className="min-w-0">
+                    <dt className="text-muted-foreground">
+                      {comparison.label}
+                    </dt>
+                    <dd className="flex flex-wrap gap-x-1 type-numeric">
+                      {renderChange(row.current, comparison.ago)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto @min-[56rem]:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="whitespace-nowrap">カテゴリー</TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  金額
+                </TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  比率
+                </TableHead>
+                {rowsByType[0].comparisons.map(comparison => (
+                  <TableHead
+                    key={comparison.label}
+                    className="whitespace-nowrap text-right"
+                  >
+                    {comparison.label}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rowsByType.map(row => (
+                <TableRow key={row.key}>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: assetTypeColor(row.key) }}
+                      />
+                      <span className="whitespace-nowrap text-sm text-foreground">
+                        {row.label}
                       </span>
-                    )}
-                  </>
-                );
-              };
-
-              return assetOnlySeries.map(s => {
-                const current = kpi.byAssetType[s.key] ?? 0;
-                const pct =
-                  totalAssets > 0
-                    ? ((current / totalAssets) * 100).toFixed(1)
-                    : "0";
-                const yesterday = kpi.yesterdayByType
-                  ? (kpi.yesterdayByType[s.key] ?? null)
-                  : null;
-                const weekAgo = findValue(oneWeekAgo, s.key);
-                const monthAgo = findValue(oneMonthAgo, s.key);
-                const yearAgo = findValue(oneYearAgo, s.key);
-
-                return (
-                  <TableRow key={s.key}>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: assetTypeColor(s.key) }}
-                        />
-                        <span className="whitespace-nowrap text-sm text-foreground truncate">
-                          {s.label}
-                        </span>
-                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right type-numeric text-sm font-medium text-foreground">
+                    {formatCurrency(row.current)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right type-numeric text-sm text-secondary-foreground">
+                    {row.pct}%
+                  </TableCell>
+                  {row.comparisons.map(comparison => (
+                    <TableCell
+                      key={comparison.label}
+                      className="whitespace-nowrap text-right type-numeric text-sm"
+                    >
+                      {renderChange(row.current, comparison.ago)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm font-medium text-foreground">
-                      {formatCurrency(current)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm text-secondary-foreground">
-                      {pct}%
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
-                      {renderChange(current, yesterday)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
-                      {renderChange(current, weekAgo)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
-                      {renderChange(current, monthAgo)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right type-numeric text-sm">
-                      {renderChange(current, yearAgo)}
-                    </TableCell>
-                  </TableRow>
-                );
-              });
-            })()}
-          </TableBody>
-        </Table>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </CardContent>
     </Card>
   );
