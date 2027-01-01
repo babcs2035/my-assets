@@ -85,9 +85,12 @@
   --color-chart-axis: var(--color-muted-foreground);
   /* 文字は M PLUS 1p に揃え，数値（type-numeric）だけを Roboto Mono にする．
      font-face は layout.tsx で読み込む @fontsource の CSS が定義する．
-     Roboto Mono には日本語の字形がないので，数値に混ざる「年」「件」などは M PLUS 1p で表示させる */
+     Roboto Mono には日本語の字形がないので，数値に混ざる「年」「件」などは M PLUS 1p で表示させる．
+     先頭の --font-numeric-punctuation は「,」と「.」だけを幅の狭い Roboto で描き，その前後をつめる（layout.tsx を参照） */
   --font-sans: "M PLUS 1p", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Roboto Mono Variable", "M PLUS 1p", ui-monospace, monospace;
+  --font-mono:
+    var(--font-numeric-punctuation), "Roboto Mono Variable", "M PLUS 1p",
+    ui-monospace, monospace;
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --radius-lg: 0.5rem;

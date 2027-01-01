@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { connection } from "next/server";
 import { getSyncStatusView } from "@/actions/system";
 import { Toaster } from "@/components/ui/sonner";
@@ -20,6 +21,21 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import logger from "@/lib/logger";
+
+/**
+ * 数値の桁区切りの「,」と小数点の「.」だけを描く Roboto である．
+ * Roboto Mono の「,」と「.」は数字と同じ 0.6 em の枠を持ち，字形の前後が約 0.46 em 空く．
+ * Roboto Mono の元になった Roboto では，「,」は幅 0.197 em，「.」は幅 0.264 em なので，
+ * unicode-range をこの 2 文字に絞って --font-mono の先頭に置き，その文字だけを差し替える．
+ */
+const numericPunctuation = localFont({
+  src: "../../node_modules/@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2",
+  weight: "100 900",
+  declarations: [{ prop: "unicode-range", value: "U+002C, U+002E" }],
+  // 自動で作られる代替フォントの face には unicode-range が付かず，すべての文字を Arial で描いてしまうので作らない
+  adjustFontFallback: false,
+  variable: "--font-numeric-punctuation",
+});
 
 /**
  * Web アプリケーションのメタデータを定義する定数である．
@@ -68,7 +84,8 @@ export default async function RootLayout({
   logger.info("🏗️ Rendering RootLayout...");
 
   return (
-    <html lang="ja">
+    // --font-mono は :root（html）で --font-numeric-punctuation を参照するので，変数は html に付ける
+    <html lang="ja" className={numericPunctuation.variable}>
       <body>
         {/* キーボードユーザー向けスキップリンク（フォーカス時のみ表示） */}
         <a
