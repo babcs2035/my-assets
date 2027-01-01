@@ -11,7 +11,18 @@ export type MonthlyBillingChart = {
   cards: Array<{ id: string; name: string }>;
 };
 
-/** 同名の子口座も区別して，支払月の昇順で請求額を返す． */
+/** "YYYY-MM" の翌月を "YYYY-MM" で返す． */
+function nextMonthKey(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthNumber === 12
+    ? `${year + 1}-01`
+    : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
+}
+
+/**
+ * 同名の子口座も区別して，支払月の昇順で請求額を返す．
+ * 最初と最後の支払月の間で請求がなかった月やカードも 0 円として含め，月の間隔と tooltip の項目を揃える
+ */
 export function buildMonthlyBillingChart(
   billings: ReadonlyArray<{
     billingDate: Date;
@@ -28,15 +39,24 @@ export function buildMonthlyBillingChart(
     months.set(month, totals);
     cards.set(subAccount.id, subAccount.currentName);
   }
+  const sortedMonths = [...months.keys()].sort();
+  const points: MonthlyBillingPoint[] = [];
+  const lastMonth = sortedMonths.at(-1);
+  for (
+    let month = sortedMonths[0];
+    month !== undefined && lastMonth !== undefined && month <= lastMonth;
+    month = nextMonthKey(month)
+  ) {
+    const totals = months.get(month);
+    points.push({
+      month,
+      amounts: Object.fromEntries(
+        [...cards.keys()].map(id => [id, Math.abs(totals?.get(id) ?? 0)]),
+      ),
+    });
+  }
   return {
     cards: [...cards].map(([id, name]) => ({ id, name })),
-    points: [...months]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, totals]) => ({
-        month,
-        amounts: Object.fromEntries(
-          [...totals].map(([id, amount]) => [id, Math.abs(amount)]),
-        ),
-      })),
+    points,
   };
 }

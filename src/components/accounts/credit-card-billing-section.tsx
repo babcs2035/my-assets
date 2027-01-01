@@ -31,7 +31,7 @@ export function CreditCardBillingSection({
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle>クレジットカードの月別請求額</CardTitle>
+        <CardTitle>月別請求額</CardTitle>
       </CardHeader>
       <CardContent className="h-[360px] w-full p-0 pb-4 pr-4">
         <ResponsiveContainer width="100%" height="100%">
