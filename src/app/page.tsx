@@ -233,10 +233,10 @@ async function DashboardContent() {
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-warning/30 pb-3 last:border-0 last:pb-0 gap-2"
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className="font-medium text-foreground truncate text-sm">
+                    <span className="font-medium text-foreground wrap-anywhere text-sm">
                       {p.subAccount.mainAccount.label}
                     </span>
-                    <span className="text-xs text-muted-foreground truncate">
+                    <span className="text-xs text-muted-foreground wrap-anywhere">
                       {p.subAccount.currentName}
                     </span>
                   </div>

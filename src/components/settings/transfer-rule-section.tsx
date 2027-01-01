@@ -157,7 +157,10 @@ export function TransferRuleSection({
                     <div className="text-foreground text-sm wrap-anywhere">
                       {rule.keyword}
                     </div>
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge
+                      variant="secondary"
+                      className="text-xs max-w-full justify-start whitespace-normal wrap-anywhere text-left"
+                    >
                       {rule.targetSubAccount.mainAccount.label}（
                       {rule.targetSubAccount.currentName}）
                     </Badge>
@@ -208,7 +211,7 @@ export function TransferRuleSection({
               <TableBody>
                 {transferRules.map(rule => (
                   <TableRow key={rule.id}>
-                    <TableCell className="tabular-nums text-secondary-foreground truncate max-w-[200px]">
+                    <TableCell className="tabular-nums text-secondary-foreground max-w-[320px] whitespace-normal wrap-anywhere">
                       {rule.keyword}
                     </TableCell>
                     <TableCell>

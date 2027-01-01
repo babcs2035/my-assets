@@ -147,14 +147,15 @@ export function AccountSection({
                 key={provider.id}
                 className="rounded-md border border-border bg-muted"
               >
-                <div className="flex items-center justify-between p-3 bg-muted border-b border-border min-w-0">
-                  <div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
-                    <span className="font-semibold text-sm text-foreground truncate">
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted border-b border-border min-w-0">
+                  {/* 狭い画面では名前を省略せずに折り返し，種類のバッジは次の行に回す */}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="min-w-0 font-semibold text-sm text-foreground wrap-anywhere">
                       {provider.name}
                     </span>
                     <Badge
                       variant="outline"
-                      className="text-xs h-5 px-1.5 text-muted-foreground border-border shrink-0"
+                      className="text-xs leading-4 px-1.5 text-muted-foreground border-border shrink-0"
                     >
                       {getProviderTypeLabel(provider.type)}
                     </Badge>
@@ -171,11 +172,12 @@ export function AccountSection({
                       <div className="divide-y @min-[500px]:hidden">
                         {providerAccounts.map(ac => (
                           <div key={ac.id} className="p-4 min-w-0">
-                            <div className="flex justify-between items-start gap-2 mb-2 min-w-0">
-                              <div className="font-medium text-sm text-foreground truncate flex-1">
+                            {/* 名前が操作の横に収まらないときは，名前を 1 行に取って操作を次の行に回す */}
+                            <div className="flex flex-wrap justify-between items-center gap-2 mb-2 min-w-0">
+                              <div className="min-w-0 flex-1 basis-40 font-medium text-sm text-foreground wrap-anywhere">
                                 {ac.label}
                               </div>
-                              <div className="flex items-center gap-1 shrink-0">
+                              <div className="ml-auto flex items-center gap-1 shrink-0">
                                 <Select
                                   value={ac.providerId}
                                   onValueChange={async newId => {
@@ -233,7 +235,7 @@ export function AccountSection({
                                 <Badge
                                   key={sub.id}
                                   variant="secondary"
-                                  className="text-xs max-w-[120px] truncate px-1.5 py-0"
+                                  className="text-xs max-w-full justify-start whitespace-normal wrap-anywhere px-1.5 py-0 text-left"
                                 >
                                   {sub.currentName}
                                 </Badge>
@@ -274,7 +276,7 @@ export function AccountSection({
                                       <Badge
                                         key={sub.id}
                                         variant="secondary"
-                                        className="text-xs max-w-[140px] truncate px-1.5 py-0"
+                                        className="text-xs max-w-full justify-start whitespace-normal wrap-anywhere px-1.5 py-0 text-left"
                                       >
                                         {sub.currentName}
                                       </Badge>

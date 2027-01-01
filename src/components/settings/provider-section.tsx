@@ -404,7 +404,7 @@ export function ProviderSection({
                   return (
                     <>
                       <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
-                        <span className="font-medium text-foreground truncate flex-1">
+                        <span className="min-w-0 font-medium text-foreground wrap-anywhere flex-1">
                           {provider.name}
                         </span>
                         <SyncStatusBadge

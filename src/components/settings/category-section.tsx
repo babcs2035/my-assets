@@ -591,14 +591,15 @@ export function CategorySection({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-auto p-0 hover:bg-transparent min-w-0"
+                  className="h-auto min-w-0 justify-start p-0 text-left whitespace-normal hover:bg-transparent"
                 >
                   {expandedCategories.has(mc.id) ? (
                     <ChevronDown className="mr-2 h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   ) : (
                     <ChevronRight className="mr-2 h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   )}
-                  <span className="text-sm font-medium text-foreground truncate">
+                  {/* 狭い画面では右の 3 つの操作が幅を取るため，名前は省略せずに折り返す */}
+                  <span className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
                     {mc.name}
                   </span>
                 </Button>
@@ -706,23 +707,27 @@ export function CategorySection({
                   onDragStart={e => handleSubDragStart(e, mc.id, scIndex)}
                   onDragOver={e => handleSubDragOver(e, type, mc.id, scIndex)}
                   onDragEnd={() => handleSubDragEnd(type)}
-                  className={`flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/30 cursor-grab active:cursor-grabbing transition-opacity ${
+                  className={`flex flex-wrap items-center justify-between gap-x-2 rounded-md px-2 py-1.5 hover:bg-muted/30 cursor-grab active:cursor-grabbing transition-opacity ${
                     draggedSubContext?.mainCategoryId === mc.id &&
                     draggedSubContext?.index === scIndex
                       ? "opacity-50 scale-[0.98]"
                       : ""
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+                  {/* 右の 3 つの操作と並べると名前が数文字ずつ折り返す狭い画面では，操作を次の行の右端に回して名前に幅を譲る */}
+                  <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
                     <GripVertical className="hidden h-3 w-3 shrink-0 text-muted-foreground md:block" />
-                    <span className="text-sm text-secondary-foreground truncate">
-                      {sc.name}
-                    </span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      ({sc._count.transactions} 明細, {sc._count.rules} ルール)
-                    </span>
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <span className="min-w-0 text-sm text-secondary-foreground wrap-anywhere">
+                        {sc.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        ({sc._count.transactions} 明細, {sc._count.rules}{" "}
+                        ルール)
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <div className="ml-auto flex items-center gap-1 shrink-0">
                     <ReorderMenu
                       label={`サブカテゴリー「${sc.name}」の並び順を変更`}
                       index={scIndex}

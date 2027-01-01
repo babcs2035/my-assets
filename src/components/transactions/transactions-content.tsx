@@ -708,7 +708,7 @@ export function TransactionsContent({
                             {tx.isTransfer ? (
                               <Badge
                                 variant="secondary"
-                                className="text-xs px-1 py-0 h-4 bg-primary/10 text-primary border-primary/30"
+                                className="text-xs leading-4 px-1 py-0 bg-primary/10 text-primary border-primary/30"
                               >
                                 振替
                               </Badge>
@@ -733,13 +733,13 @@ export function TransactionsContent({
                                     : `${tx.linkedAccount.mainAccountLabel}（${tx.linkedAccount.subAccountName}）`}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1.5 truncate">
+                              <div className="flex items-start gap-1.5 min-w-0">
                                 <ArrowRight
-                                  className="h-3 w-3 shrink-0"
+                                  className="mt-0.5 h-3 w-3 shrink-0"
                                   aria-hidden="true"
                                 />
                                 <span className="sr-only">振替先</span>
-                                <span className="truncate">
+                                <span className="min-w-0 wrap-anywhere">
                                   {tx.amount < 0
                                     ? `${tx.linkedAccount.mainAccountLabel}（${tx.linkedAccount.subAccountName}）`
                                     : `${tx.subAccount.mainAccount.label}（${tx.subAccount.currentName}）`}
@@ -903,31 +903,31 @@ export function TransactionsContent({
                           <TableCell className="whitespace-nowrap text-secondary-foreground">
                             {formatJSTDate(tx.date).slice(5).replace("-", "/")}
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-sm">
+                          <TableCell className="whitespace-normal text-muted-foreground text-sm">
                             {tx.isTransfer && tx.linkedAccount ? (
                               <div className="flex flex-col gap-1 text-xs text-primary">
-                                <div className="flex items-center gap-1.5 truncate">
+                                <div className="flex items-start gap-1.5 min-w-0">
                                   <Badge
                                     variant="secondary"
-                                    className="text-xs px-1 py-0 h-4 bg-primary/10 text-primary border-primary/30 shrink-0"
+                                    className="text-xs leading-4 px-1 py-0 bg-primary/10 text-primary border-primary/30 shrink-0"
                                   >
                                     振替
                                   </Badge>
                                   {/* モバイル表示と同じく，入金先に矢印と読み上げ用の振替元・振替先を添える (TX-14) */}
                                   <span className="sr-only">振替元</span>
-                                  <span className="truncate">
+                                  <span className="min-w-0 wrap-anywhere">
                                     {tx.amount < 0
                                       ? `${tx.subAccount.mainAccount.label}（${tx.subAccount.currentName}）`
                                       : `${tx.linkedAccount.mainAccountLabel}（${tx.linkedAccount.subAccountName}）`}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-1.5 truncate ml-[38px]">
+                                <div className="flex items-start gap-1.5 min-w-0 ml-[38px]">
                                   <ArrowRight
-                                    className="h-3 w-3 shrink-0"
+                                    className="mt-0.5 h-3 w-3 shrink-0"
                                     aria-hidden="true"
                                   />
                                   <span className="sr-only">振替先</span>
-                                  <span className="truncate">
+                                  <span className="min-w-0 wrap-anywhere">
                                     {tx.amount < 0
                                       ? `${tx.linkedAccount.mainAccountLabel}（${tx.linkedAccount.subAccountName}）`
                                       : `${tx.subAccount.mainAccount.label}（${tx.subAccount.currentName}）`}
@@ -946,10 +946,7 @@ export function TransactionsContent({
                               </>
                             )}
                           </TableCell>
-                          <TableCell
-                            className="max-w-[300px] truncate text-foreground"
-                            title={tx.isTransfer ? undefined : tx.desc}
-                          >
+                          <TableCell className="min-w-44 max-w-[300px] whitespace-normal text-foreground wrap-anywhere">
                             {tx.isTransfer ? (
                               <span className="text-sm text-muted-foreground italic">
                                 —
@@ -996,7 +993,7 @@ export function TransactionsContent({
                                   }
                                 >
                                   <SelectTrigger
-                                    className="h-8 w-[150px] text-sm"
+                                    className="h-8 w-max min-w-[150px] max-w-52 text-sm"
                                     aria-label={`${tx.desc}のカテゴリー`}
                                   >
                                     <SelectValue placeholder="未分類" />

@@ -152,7 +152,7 @@ export function CategoryRuleSection({
                     </div>
                     <Badge
                       variant="secondary"
-                      className="text-xs truncate max-w-full"
+                      className="text-xs max-w-full justify-start whitespace-normal wrap-anywhere text-left"
                     >
                       {rule.subCategory.mainCategory.name} /{" "}
                       {rule.subCategory.name}
@@ -204,7 +204,7 @@ export function CategoryRuleSection({
               <TableBody>
                 {rules.map(rule => (
                   <TableRow key={rule.id}>
-                    <TableCell className="tabular-nums text-secondary-foreground truncate max-w-[200px]">
+                    <TableCell className="tabular-nums text-secondary-foreground max-w-[320px] whitespace-normal wrap-anywhere">
                       {rule.keyword}
                     </TableCell>
                     <TableCell>

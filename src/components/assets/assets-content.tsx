@@ -194,6 +194,7 @@ export function AssetsContent({
           <CardHeader>
             <CardTitle>資産詳細</CardTitle>
           </CardHeader>
+          {/* 狭い画面でも表のまま表示し，表の範囲内で横にスクロールする */}
           <CardContent>
             <div className="overflow-x-auto">
               <Table>
@@ -222,24 +223,21 @@ export function AssetsContent({
                         : "0";
                     return (
                       <TableRow key={a.id}>
-                        {/* 自動レイアウトの表では td の max-width が効かず truncate が働かないため，中の要素で幅を絞る (AST-3) */}
+                        {/* 自動レイアウトの表では td の max-width が効かないため，中の要素で幅を絞る (AST-3)．
+                            タッチ端末では title を開けず省略した全文を読めないので，省略せずに折り返す．
+                            最小幅がないと，狭い画面で表が画面幅に収まろうとして名前の列だけが数文字幅まで縮む */}
                         <TableCell className="font-medium text-foreground">
-                          <div className="flex max-w-[200px] items-center gap-1">
-                            <span className="truncate" title={a.name}>
-                              {a.name}
-                            </span>
+                          <div className="min-w-40 max-w-[200px] whitespace-normal wrap-anywhere">
+                            {a.name}
                             {a.holdings && a.holdings.length > 0 && (
-                              <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                              <span className="ml-1 whitespace-nowrap text-xs text-muted-foreground">
                                 ({a.holdings.length}銘柄)
                               </span>
                             )}
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
-                          <span
-                            className="block max-w-[140px] truncate"
-                            title={a.account}
-                          >
+                          <span className="block min-w-28 max-w-[140px] whitespace-normal wrap-anywhere">
                             {a.account}
                           </span>
                         </TableCell>

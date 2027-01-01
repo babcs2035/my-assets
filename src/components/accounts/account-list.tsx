@@ -203,7 +203,7 @@ export function AccountList({ accounts }: { accounts: AccountListItem[] }) {
                             >
                               {/* 名前と日付を縦に積む（横並びだと狭い幅で日付が切れる） */}
                               <div className="min-w-0 flex-1">
-                                <span className="block text-muted-foreground truncate">
+                                <span className="block text-muted-foreground wrap-anywhere">
                                   {b.subAccountName}
                                 </span>
                                 <span className="block text-xs text-muted-foreground">

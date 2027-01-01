@@ -132,8 +132,10 @@ export function AccountDetailPageContent({
                 >
                   <div className="flex items-center justify-between">
                     <div className="min-w-0 pr-2">
-                      <p className="type-subheading truncate">{c.symbol}</p>
-                      <p className="text-xs text-muted-foreground truncate">
+                      <p className="type-subheading wrap-anywhere">
+                        {c.symbol}
+                      </p>
+                      <p className="text-xs text-muted-foreground wrap-anywhere">
                         {c.name}
                       </p>
                     </div>
