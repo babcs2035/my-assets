@@ -97,7 +97,6 @@ export function CalendarGrid({
   // 前月の日数
   const prevMonthDays = new Date(year, month - 1, 0).getDate();
   const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
-  const weeksInGrid = 6;
 
   // カレンダーセルのデータを生成
   const calendarCells: Array<{
@@ -121,8 +120,11 @@ export function CalendarGrid({
     });
   }
 
-  // 次月の日付を追加し，月間グリッドを 6 行に揃える．
-  const remainingCells = weekDays.length * weeksInGrid - calendarCells.length;
+  // 月末を含む週の終わりまで次月の日付を追加する．6 行に揃えると，月末が第 5 週までで終わる月に
+  // 次月の日付だけの行が表示されるため，月末を含む週までで止める
+  const remainingCells =
+    (weekDays.length - (calendarCells.length % weekDays.length)) %
+    weekDays.length;
   for (let d = 1; d <= remainingCells; d++) {
     calendarCells.push({
       day: d,
