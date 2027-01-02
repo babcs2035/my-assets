@@ -39,11 +39,14 @@ const numericPunctuation = localFont({
 
 /**
  * Web アプリケーションのメタデータを定義する定数である．
+ * マニフェストの <link> は，src/app/manifest.ts から Next.js が basePath 付きで出力するので，ここには書かない．
+ * アイコンの画像は src/app/icon.tsx と src/app/apple-icon.tsx が生成するが，Turbopack のビルドでは
+ * ファイル規約のアイコンの <link> に basePath が付かない．そのため icons に basePath 付きの URL を書く．
+ * icons を書くと，Next.js はファイル規約のアイコン（src/app/favicon.ico を含む）の <link> を出力しない．
  */
 export const metadata: Metadata = {
   title: "My Assets",
   description: "Personal Asset Management Dashboard",
-  manifest: "/my-assets/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -53,9 +56,17 @@ export const metadata: Metadata = {
     telephone: false,
   },
   icons: {
-    icon: "/my-assets/icon.svg",
+    // ブラウザのタブには SVG を優先して使い，SVG を使えない環境のために PNG も並べる
+    icon: [
+      { url: "/my-assets/icon.svg", type: "image/svg+xml" },
+      { url: "/my-assets/icon/192", type: "image/png", sizes: "192x192" },
+      { url: "/my-assets/icon/512", type: "image/png", sizes: "512x512" },
+    ],
     shortcut: "/my-assets/icon.svg",
-    apple: "/my-assets/icon.svg",
+    // iOS は apple-touch-icon に SVG を使えないので，角まで塗った PNG を使う
+    apple: [
+      { url: "/my-assets/apple-icon/180", type: "image/png", sizes: "180x180" },
+    ],
   },
 };
 
@@ -63,7 +74,7 @@ export const metadata: Metadata = {
  * 画面の表示領域に関する設定 (ビューポート) を定義する定数である．
  */
 export const viewport: Viewport = {
-  themeColor: "#192130", // manifest.json に合わせる．
+  themeColor: "#192130", // src/app/manifest.ts の theme_color に合わせる．
   width: "device-width",
   initialScale: 1,
   // maximumScale / userScalable: false は WCAG 1.4.4（ズーム可能）に
