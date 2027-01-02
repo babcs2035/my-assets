@@ -13,6 +13,7 @@
 - **ポイント期限通知**: 有効期限が近いポイントを警告表示する．
 - **外部サービス連携 (スクレイピング)**: MoneyForward をはじめとする外部サービスから Playwright によるブラウザ自動化で資産データを取得する．
 - **1Password 連携**: 1Password CLI (`op`) を介して認証情報を取得し，安全にログインを自動化する．
+- **PWA**: ホーム画面に追加して単独のウィンドウで開ける（[docs/d0005_2027-01-02_pwa.md](docs/d0005_2027-01-02_pwa.md)）．
 - **毎日自動同期**: 08:00 JST に MoneyForward プロバイダーのデータを自動取得するスケジューラを内蔵する（`custom` 型は `mise sync` での手動実行）．本番では，08:00 を過ぎてから起動した場合，その日にまだ同期を始めていないプロバイダーを起動時に同期する（失敗した同期も「始めた」に含め，再起動のたびに MF へログインし直さない）．
 
 ## 技術スタック
@@ -258,6 +259,7 @@ docker run --rm -v <volume>:/to -v <volume>_pg16_backup:/from:ro postgres:16.16-
 本番は Cloudflare を経由して公開し，アプリより手前で Basic 認証をかけている．
 
 - **認証**: アプリ自体には認証がない．前段の Basic 認証を外すと，誰でもページを見られ，Server Actions から同期の実行や設定の変更ができる．
+- **PWA の経路**: PWA のマニフェストとアイコン（`/my-assets/manifest.webmanifest`，`/my-assets/icon/`，`/my-assets/apple-icon/`）だけは Basic 認証から外す．設定は [docs/d0005_2027-01-02_pwa.md](docs/d0005_2027-01-02_pwa.md) を参照する．
 - **CSP**: Cloudflare の Rocket Loader は，nonce の付かない自身のスクリプトを HTML に差し込む．そのため `src/proxy.ts` の `script-src` は nonce を使わず，`'self' 'unsafe-inline' ajax.cloudflare.com` にしている．Cloudflare で Rocket Loader を止めた場合は，nonce 方式（`4f8f4c8`）に戻せる．
 
 ## ライセンス
